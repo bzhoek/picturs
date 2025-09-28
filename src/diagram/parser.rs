@@ -174,7 +174,7 @@ impl<'i> Diagram<'i> {
   fn group_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point, shape: &ShapeConfig) -> Option<(Rect, Node<'a>)> {
     let closed = ClosedAttributes::from(pair, config, shape);
     let mut attrs = Self::closed_attrs(closed);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Container);
+    Self::copy_same_attributes(index, &mut attrs, ShapeName::Group);
 
     if let Attributes::Closed {
       title,
@@ -213,7 +213,7 @@ impl<'i> Diagram<'i> {
       let offset = Point::new(shifted.left, shifted.top) - Point::new(used.left, used.top);
       Self::shift_nodes(&mut nodes, offset, index);
 
-      index.add(ShapeName::Container, attrs.clone(), shifted);
+      index.add(ShapeName::Group, attrs.clone(), shifted);
 
       return Some((shifted, Node::Group(attrs, shifted, nodes)));
     }

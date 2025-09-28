@@ -10,7 +10,7 @@ use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge};
 pub enum ShapeName {
   Box,
   Dot,
-  Container,
+  Group,
   Circle,
   Ellipse,
   Cylinder,
@@ -26,7 +26,7 @@ impl ShapeName {
   pub fn some(name: &str) -> Option<Self> {
     match name {
       "box" => Some(ShapeName::Box),
-      "container" => Some(ShapeName::Container),
+      "group" => Some(ShapeName::Group),
       "ellipse" => Some(ShapeName::Ellipse),
       "cylinder" => Some(ShapeName::Cylinder),
       "circle" => Some(ShapeName::Circle),
