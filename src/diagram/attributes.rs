@@ -12,6 +12,7 @@ pub(crate) type EdgeMovement = (Edge, Vec<Displacement>, ObjectEdge);
 pub enum Attributes<'a> {
   Closed {
     id: Option<&'a str>,
+    index: usize,
     same: bool,
     width: Option<f32>,
     height: Option<f32>,
@@ -119,6 +120,7 @@ impl Attributes<'_> {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ClosedAttributes<'a> {
   pub(crate) id: Option<&'a str>,
+  pub(crate) index: usize,
   pub(crate) same: bool,
   pub(crate) width: Option<f32>,
   pub(crate) height: Option<f32>,

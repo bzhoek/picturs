@@ -73,19 +73,20 @@ impl<'i> Diagram<'i> {
     (ast, bounds)
   }
 
-  fn shift_nodes(nodes: &mut Vec<Node>, offset: impl Into<Vector>) {
+  fn shift_nodes(nodes: &mut Vec<Node>, offset: impl Into<Vector>, index: &mut Index) {
     let offset: Point = offset.into();
     for node in nodes {
       match node {
         Node::Group(_, ref mut used, ref mut nodes) => {
           used.offset(offset);
-          Self::shift_nodes(nodes, offset);
+          Self::shift_nodes(nodes, offset, index);
         }
         Node::Primitive(ref mut attrs, _) => {
           attrs.used.offset(offset);
         }
-        Node::Closed(_, ref mut used, _, _) => {
+        Node::Closed(idx,_, ref mut used, _, _) => {
           used.offset(offset);
+          index.offset(*idx, offset);
         }
         Node::Open(_, ref mut used, _) => {
           used.offset(offset);
@@ -210,7 +211,7 @@ impl<'i> Diagram<'i> {
       let mut shifted = used.with_offset(moved);
       Self::adjust_topleft(&config.continuation, &mut shifted);
       let offset = Point::new(shifted.left, shifted.top) - Point::new(used.left, used.top);
-      Self::shift_nodes(&mut nodes, offset);
+      Self::shift_nodes(&mut nodes, offset, index);
 
       index.add(ShapeName::Container, attrs.clone(), shifted);
 
@@ -239,7 +240,7 @@ impl<'i> Diagram<'i> {
       index.position_rect(location, &mut used);
       index.add(ShapeName::Circle, attrs.clone(), used);
 
-      let circle = Node::Closed(attrs, used, paragraph, Shape::Circle);
+      let circle = Node::Closed(0, attrs, used, paragraph, Shape::Circle);
       return Some((used, circle));
     }
     None
@@ -267,7 +268,7 @@ impl<'i> Diagram<'i> {
 
       index.insert_shape(ShapeName::Cylinder, *id, used);
 
-      let cylinder = Node::Closed(attrs, used, paragraph, Shape::Cylinder);
+      let cylinder = Node::Closed(0, attrs, used, paragraph, Shape::Cylinder);
       return Some((used, cylinder));
     }
     None
@@ -294,7 +295,7 @@ impl<'i> Diagram<'i> {
       index.position_rect(location, &mut used);
       index.insert_shape(ShapeName::Ellipse, *id, used);
 
-      let ellipse = Node::Closed(attrs, used, paragraph, Shape::Ellipse);
+      let ellipse = Node::Closed(0, attrs, used, paragraph, Shape::Ellipse);
       return Some((used, ellipse));
     }
     None
@@ -322,7 +323,7 @@ impl<'i> Diagram<'i> {
 
       index.insert_shape(ShapeName::File, *id, used);
 
-      let file = Node::Closed(attrs, used, paragraph, Shape::File);
+      let file = Node::Closed(0, attrs, used, paragraph, Shape::File);
       return Some((used, file));
     }
     None
@@ -349,7 +350,7 @@ impl<'i> Diagram<'i> {
       index.position_rect(location, &mut used);
       index.insert_shape(ShapeName::Oval, *id, used);
 
-      let oval = Node::Closed(attrs, used, paragraph, Shape::Oval);
+      let oval = Node::Closed(0, attrs, used, paragraph, Shape::Oval);
       return Some((used, oval));
     }
     None
@@ -387,11 +388,11 @@ impl<'i> Diagram<'i> {
       index.position_rect(location, &mut inner);
 
       let outer = Self::adjust_rect(&inner, config.continuation.direction, *space);
-      index.add(ShapeName::Box, attrs.clone(), outer);
+      let idx = index.add(ShapeName::Box, attrs.clone(), outer);
 
       // TODO explain the outer bounds concept with regards to the continuation cursor
       let bounds = Self::adjust_rect(&outer, config.continuation.direction, *padding);
-      let rectangle = Node::Closed(attrs, inner, paragraph, Shape::Rectangle);
+      let rectangle = Node::Closed(idx, attrs, inner, paragraph, Shape::Rectangle);
       return Some((bounds, rectangle));
     }
     None
@@ -400,6 +401,7 @@ impl<'i> Diagram<'i> {
   fn closed_attrs(closed: ClosedAttributes) -> Attributes {
     Attributes::Closed {
       id: closed.id,
+      index: closed.index,
       same: closed.same,
       width: closed.width,
       height: closed.height,

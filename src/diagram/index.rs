@@ -1,8 +1,7 @@
-use std::collections::HashMap;
 use std::ops::Add;
 
 use log::error;
-use skia_safe::{Point, Rect};
+use skia_safe::{Point, Rect, Vector};
 
 use crate::diagram::attributes::{Attributes, OpenAttributes};
 use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge};
@@ -46,17 +45,19 @@ impl From<&str> for ShapeName {
 
 #[derive(Debug, Default)]
 pub struct Index<'i> {
-  ids: HashMap<String, Rect>,
-  shapes: Vec<(ShapeName, Rect)>,
+  shapes: Vec<(ShapeName, Option<String>, Rect)>,
   open: Vec<(ShapeName, Attributes<'i>)>,
   closed: Vec<(ShapeName, Attributes<'i>)>,
 }
 
 impl<'a> Index<'a> {
-
-  pub fn add(&mut self, name: ShapeName, attrs: Attributes<'a>, rect: Rect) {
+  pub fn add(&mut self, name: ShapeName, attrs: Attributes<'a>, rect: Rect) -> usize {
     let id = self.insert_type(&name, attrs);
-    self.insert_shape(name, id, rect);
+    self.insert_shape(name, id, rect)
+  }
+
+  pub fn offset(&mut self, index: usize, offset: impl Into<Vector>) {
+    self.shapes[index].2.offset(offset.into());
   }
 
   fn insert_type(&mut self, name: &ShapeName, attrs: Attributes<'a>) -> Option<&'a str> {
@@ -72,11 +73,10 @@ impl<'a> Index<'a> {
     }
   }
 
-  pub fn insert_shape(&mut self, name: ShapeName, id: Option<&str>, rect: Rect) {
-    if let Some(id) = id {
-      self.ids.insert(id.into(), rect);
-    }
-    self.shapes.push((name, rect));
+  pub fn insert_shape(&mut self, name: ShapeName, id: Option<&str>, rect: Rect) -> usize {
+    let id = id.map(|s| s.to_owned());
+    self.shapes.push((name, id, rect));
+    self.shapes.len() - 1
   }
 
   pub(crate) fn last_open(&self, shape: ShapeName) -> Option<&(ShapeName, Attributes<'_>)> {
@@ -105,16 +105,16 @@ impl<'a> Index<'a> {
 
   fn offset_index(&self, object: &ObjectEdge, movements: &[Displacement]) -> Option<Rect> {
     match &*object.id {
-      "#last" => self.shapes.last().map(|(_shape, rect)| rect),
-      id if ShapeName::some(id).is_some() => self.last(ShapeName::some(id).unwrap()).map(|(_shape, rect)| rect),
-      id => self.ids.get(id)
+      "#last" => self.shapes.last().map(|(_shape, _id, rect)| rect),
+      id if ShapeName::some(id).is_some() => self.last(ShapeName::some(id).unwrap()).map(|(_shape, _id, rect)| rect),
+      id => self.find_id(id)
     }.map(|rect| {
       Self::offset_from_rect(rect, &object.edge, movements)
     })
   }
 
-  fn last(&self, shape: ShapeName) -> Option<&(ShapeName, Rect)> {
-    self.shapes.iter().filter(|(name, _)| {
+  fn last(&self, shape: ShapeName) -> Option<&(ShapeName, Option<String>, Rect)> {
+    self.shapes.iter().filter(|(name, _, _)| {
       shape == *name
     }).next_back()
   }
@@ -134,9 +134,10 @@ impl<'a> Index<'a> {
 
   pub fn point_index(&self, edge: Option<&ObjectEdge>, movements: &[Displacement]) -> Option<Point> {
     edge.and_then(|edge| {
-      self.ids.get(&edge.id).map(|rect| {
-        Self::point_from_rect(rect, &edge.edge, movements)
-      }).or_else(|| {
+      self.find_id(&edge.id)
+        .map(|rect| {
+          Self::point_from_rect(rect, &edge.edge, movements)
+        }).or_else(|| {
         error!("{} edge id not found", edge.id);
         None
       })
@@ -219,10 +220,19 @@ impl<'a> Index<'a> {
   }
 
   pub fn point_from(&self, edge: &ObjectEdge) -> Option<Point> {
-    let rect = self.ids.get(&edge.id);
+    let rect = self.find_id(&edge.id);
     rect.map(|rect| {
       Self::point_from_rect(rect, &edge.edge, &[])
     })
+  }
+
+  fn find_id(&self, other: &str) -> Option<&Rect> {
+    self.shapes.iter().find(|(_, id, _)| {
+      if let Some(id) = id {
+        return id.eq(other);
+      }
+      false
+    }).map(|(_, _, rect)| rect)
   }
 
   pub fn point_from_rect(rect: &Rect, edge: &Edge, displacements: &[Displacement]) -> Point {

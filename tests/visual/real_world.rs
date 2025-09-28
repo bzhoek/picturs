@@ -256,6 +256,15 @@ mod real_world {
     let string = r#"
     grid
     set group pd .25in stroke black dotted
+    group "Github" down {
+      box.hap "HAP-NodeJS"
+    }
+    move
+    group.thinka "Thinka" down {
+      box.hapf "HAP-NodeJS"
+      box.mfi "MFi"
+    }
+    move
     group.external {
       box.flow "Webflow"
       move
@@ -285,6 +294,7 @@ mod real_world {
       move
       box.alexa "Alexa"
     }
+    line from hap.e to hapf.w "fork"
     "#;
     assert_diagram!(string, None);
   }

@@ -134,7 +134,7 @@ pub fn dump_nested(level: usize, nodes: &[Node]) {
         println!("{} {}. Container used: {:?} attrs {:?}", indent, index, used, attrs);
         dump_nested(level + 1, nodes);
       }
-      Node::Closed(attrs, used, _, shape) => {
+      Node::Closed(_, attrs, used, _, shape) => {
         println!("{} {}. Closed {:?} used {:?} attrs: {:?}", indent, index, shape, used, attrs);
       }
       Node::Open(attrs, used, shape) => {

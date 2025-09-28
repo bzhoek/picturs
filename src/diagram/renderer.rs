@@ -66,7 +66,7 @@ impl Renderer {
           let used = Self::align_rect(used, *thickness);
           Self::render_shape(canvas, &used, stroke, shape, thickness);
         }
-        Closed(Attributes::Closed { radius, thickness, effect, stroke, fill, text, location, endings, .. }, used, paragraph, shape) => {
+        Closed(_, Attributes::Closed { radius, thickness, effect, stroke, fill, text, location, endings, .. }, used, paragraph, shape) => {
           let used = Self::align_rect(used, *thickness);
 
           canvas.stroke_with(*thickness, *stroke, effect);
