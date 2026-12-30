@@ -163,10 +163,7 @@ impl<'i> Diagram<'i> {
       ..
     } = &attrs
     {
-      let mut used = Rect::from_xywh(cursor.x, cursor.y, 0., 0.);
-      index.position_rect(location, &mut used);
-
-      let mut inset = Point::new(used.left, used.bottom);
+      let mut inset = *cursor;
       inset.offset((*padding, *padding));
 
       let mut group_config = config.clone();
@@ -183,6 +180,7 @@ impl<'i> Diagram<'i> {
       let measured = Self::group_rect(&bounds, title, *padding, config);
       let mut positioned = measured.with_offset(inset - Point::new(bounds.left, bounds.top));
       Self::adjust_topleft(&config.continuation, &mut positioned);
+      index.position_rect(location, &mut positioned);
       inset.offset(Point::new(positioned.left, positioned.top) - Point::new(measured.left, measured.top));
 
       let (nodes, bounds) = layout(&inset, index)?;

@@ -79,6 +79,20 @@ fn location_from_edge() {
 }
 
 #[test]
+fn location_of_group() {
+  for (location, group) in [
+    ("10 right from a.e", ltrb(82.5, -31.5, 170.5, 32.5)),
+    ("10 down from a.s", ltrb(-7.5, 34.5, 80.5, 98.5)),
+    (".nw 10 right from a.ne", ltrb(82.5, -23.5, 170.5, 40.5)),
+    ("10 down", ltrb(-7.5, 34.5, 80.5, 98.5)),
+  ] {
+    let string = format!("box.a group.g pd 8 {location} {{ box.b }}");
+    assert_eq!(group, rect_of(&string, "g"), "{string}");
+    assert_eq!(group.with_inset((8., 8.)), rect_of(&string, "b"), "{string}");
+  }
+}
+
+#[test]
 fn number_without_unit_before_keyword() {
   for (string, equal) in [
     ("box.a box.b 10 up from a.n", "box.a box.b 10px up from a.n"),
