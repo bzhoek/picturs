@@ -12,11 +12,13 @@ pub mod index;
 pub mod edges;
 mod attributes;
 pub mod bounds;
+mod check;
 
+/// Panics on invalid input, use [`Diagram::parse_string`] to handle errors
 pub fn create_diagram(string: &str) -> Diagram<'_> {
   init_logging();
   let pad = Length::new(1., Unit::Pc).pixels();
   let mut diagram = Diagram::inset(A5, (pad, pad));
-  diagram.parse_string(string);
+  diagram.parse_string(string).unwrap_or_else(|error| panic!("{error}"));
   diagram
 }

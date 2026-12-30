@@ -1,5 +1,6 @@
 use std::ops::Mul;
 
+use pest::error::LineColLocation;
 use pest::Parser;
 use skia_safe::{Point, Rect, Size, Vector};
 
@@ -232,6 +233,50 @@ fn endings_without_displacement() {
 fn location_requires_object_after_at() {
   assert!(DiagramParser::parse(Rule::picture, "box at").is_err());
   assert!(DiagramParser::parse(Rule::picture, "box at last box").is_ok());
+}
+
+#[test]
+fn errors_have_line_and_column() {
+  for (string, position, message) in [
+    ("box\nbix", (2, 1), "expected"),
+    ("box\n  box color rad", (2, 13), "unknown color 'rad'"),
+    ("box fill nope", (1, 10), "unknown color 'nope'"),
+    ("box text nope", (1, 10), "unknown color 'nope'"),
+    ("line color nope", (1, 12), "unknown color 'nope'"),
+    ("set box color nope", (1, 15), "unknown color 'nope'"),
+    ("group color nope { box }", (1, 13), "unknown color 'nope'"),
+    ("box 1cm right from nope.e", (1, 20), "no earlier shape 'nope'"),
+    ("box at last circle", (1, 13), "no earlier shape 'circle'"),
+    ("box line from box.e 1cm right", (1, 15), "no earlier shape 'box'"),
+    ("line from nope.e", (1, 11), "no earlier shape 'nope'"),
+    ("arrow end nope.e", (1, 11), "no earlier shape 'nope'"),
+    ("sline from nope.e", (1, 12), "no earlier shape 'nope'"),
+    ("path to nope.e", (1, 9), "no earlier shape 'nope'"),
+    ("move to nope.e", (1, 9), "no earlier shape 'nope'"),
+    ("dot at nope.e", (1, 8), "no earlier shape 'nope'"),
+    ("text \"a\" 1cm right from nope", (1, 25), "no earlier shape 'nope'"),
+    ("line from later.e box.later", (1, 11), "no earlier shape 'later'"),
+    ("group {\n group {\n line from nope.e } }", (3, 12), "no earlier shape 'nope'"),
+    ("box.a line from 1/0 a.e", (1, 19), "cannot divide by zero"),
+    ("box\ntext", (2, 1), "text needs a string"),
+  ] {
+    let mut diagram = Diagram::inset((100, 100), (0., 0.));
+    let error = diagram.parse_string(string).expect_err(string);
+    let (LineColLocation::Pos(start) | LineColLocation::Span(start, _)) = error.line_col;
+    assert_eq!(position, start, "{string}");
+    assert!(error.to_string().contains(message), "{string}: {error}");
+    assert!(diagram.nodes.is_empty(), "{string}");
+  }
+}
+
+#[test]
+fn image_errors() {
+  let mut diagram = create_diagram("canvas 9999999x9999999");
+  assert!(diagram.shrink_to_file("unused.png", None).is_err());
+
+  let mut diagram = create_diagram("box");
+  let error = diagram.shrink_to_file("/nonexistent/a.png", None).unwrap_err();
+  assert_eq!("cannot write /nonexistent/a.png", error.to_string());
 }
 
 #[test]

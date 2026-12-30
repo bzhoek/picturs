@@ -1,7 +1,6 @@
-use std::fs::File;
-use std::io::Write;
-use std::mem;
+use std::{fs, mem};
 
+use anyhow::Context;
 use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle, Path, PathEffect, Point, Rect, scalar, Surface, surfaces};
 use skia_safe::textlayout::{FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, StrutStyle, TextAlign, TextStyle};
 
@@ -26,8 +25,15 @@ pub struct Canvas {
 }
 
 impl Canvas {
+  /// Panics when the size is empty or too large, see [`Canvas::try_new`]
   pub fn new(size: impl Into<ISize>, background: Option<Color>) -> Canvas {
-    let mut surface = surfaces::raster_n32_premul(size).expect("surface");
+    Self::try_new(size, background).unwrap()
+  }
+
+  pub fn try_new(size: impl Into<ISize>, background: Option<Color>) -> anyhow::Result<Canvas> {
+    let size = size.into();
+    let mut surface = surfaces::raster_n32_premul(size)
+      .with_context(|| format!("cannot create an image of {} x {} pixels", size.width, size.height))?;
     let path = Path::new();
     let mut paint = Paint::default();
     paint.set_color(Color::BLACK);
@@ -37,13 +43,13 @@ impl Canvas {
       surface.canvas().clear(color);
     }
 
-    Canvas {
+    Ok(Canvas {
       surface,
       path,
       paint,
       font: fonts::default_font(),
       font_collection: fonts::collection(),
-    }
+    })
   }
 
   pub fn clear(&mut self, color: Color) {
@@ -230,19 +236,18 @@ impl Canvas {
     self.stroke();
   }
 
-  pub fn data(&mut self) -> Data {
+  pub fn data(&mut self) -> anyhow::Result<Data> {
     let image = self.surface.image_snapshot();
     let mut context = self.surface.direct_context();
     image
       .encode(context.as_mut(), EncodedImageFormat::PNG, None)
-      .unwrap()
+      .context("cannot encode the image as PNG")
   }
 
-  pub fn write_png<P: AsRef<std::path::Path>>(&mut self, path: P) {
-    let mut file = File::create(path).unwrap();
-    let data = self.data();
-    let bytes = data.as_bytes();
-    file.write_all(bytes).unwrap();
+  pub fn write_png<P: AsRef<std::path::Path>>(&mut self, path: P) -> anyhow::Result<()> {
+    let data = self.data()?;
+    let path = path.as_ref();
+    fs::write(path, data.as_bytes()).with_context(|| format!("cannot write {}", path.display()))
   }
 
   fn canvas(&mut self) -> &skia_safe::Canvas {

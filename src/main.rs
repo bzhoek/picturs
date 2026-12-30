@@ -2,7 +2,7 @@ use std::{fs, io};
 use std::path::PathBuf;
 use std::io::{Read};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
 use log::info;
 use picturs::diagram::parser::Diagram;
@@ -15,24 +15,24 @@ struct Args {
   #[arg(short, long)]
   input: Option<PathBuf>,
   #[arg(short, long)]
-  output: Option<PathBuf>,
+  output: PathBuf,
 }
 
 fn main() -> Result<()> {
   init_logging();
   let args = Args::parse();
   let mut string = String::new();
-  if let Some(path) = args.input {
-    string = fs::read_to_string(&path)?;
+  let source = if let Some(path) = args.input {
+    string = fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
+    path.display().to_string()
   } else {
-    io::stdin().read_to_string(&mut string)?;
+    io::stdin().read_to_string(&mut string).context("cannot read stdin")?;
+    "stdin".to_string()
   };
   let mut diagram = Diagram::inset(A5, (32., 32.));
-  diagram.parse_string(&string);
+  diagram.parse_string(&string).map_err(|error| error.with_path(&source))?;
 
-  let output = args.output.expect("Output path is required");
-  diagram.shrink_to_file(output.as_os_str().to_str().unwrap(), None);
-  info!("Wrote diagram to {:?}", output);
+  diagram.shrink_to_file(&args.output, None)?;
+  info!("Wrote diagram to {:?}", args.output);
   Ok(())
 }
-

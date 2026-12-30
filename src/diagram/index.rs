@@ -99,13 +99,20 @@ impl<'a> Index<'a> {
   }
 
   fn offset_index(&self, object: &ObjectEdge, movements: &[Displacement]) -> Option<Rect> {
-    match &*object.id {
-      "#last" => self.shapes.last().map(|(_shape, _id, rect)| rect),
-      id if ShapeName::some(id).is_some() => self.last(ShapeName::some(id).unwrap()).map(|(_shape, _id, rect)| rect),
-      id => self.find_id(id)
-    }.map(|rect| {
+    self.find_object(&object.id).map(|rect| {
       Self::offset_from_rect(rect, &object.edge, movements)
     })
+  }
+
+  /// Find a shape by id, or the last one of a type
+  pub(crate) fn find_object(&self, name: &str) -> Option<&Rect> {
+    if name == "#last" {
+      return self.shapes.last().map(|(_shape, _id, rect)| rect);
+    }
+    match ShapeName::some(name) {
+      Some(shape) => self.last(shape).map(|(_shape, _id, rect)| rect),
+      None => self.find_id(name)
+    }
   }
 
   fn last(&self, shape: ShapeName) -> Option<&(ShapeName, Option<String>, Rect)> {
@@ -221,7 +228,7 @@ impl<'a> Index<'a> {
     })
   }
 
-  fn find_id(&self, other: &str) -> Option<&Rect> {
+  pub(crate) fn find_id(&self, other: &str) -> Option<&Rect> {
     self.shapes.iter().find(|(_, id, _)| {
       if let Some(id) = id {
         return id.eq(other);
