@@ -4,8 +4,9 @@ use crate::diagram::types::Node::Group;
 use crate::skia::Canvas;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
-use skia_safe::{Color, ISize};
+use anyhow::{bail, ensure, Context};
+use skia_safe::image::CachingHint;
+use skia_safe::{AlphaType, Color, ColorType, Data, IPoint, ISize, Image, ImageInfo, Rect};
 use crate::diagram::create_diagram;
 
 pub fn test_canvas(size: impl Into<ISize>) -> Canvas {
@@ -91,33 +92,80 @@ pub fn assert_png(prefix: &str, last_file: &str, diagram: Option<&Diagram>) -> a
   let ref_file = format!("{}.png", prefix);
   let diff_file = format!("{}-diff.png", prefix);
 
-  let compare = ["/usr/local/bin/compare", "/opt/homebrew/bin/compare"].iter().find(|path| {
-    Path::new(path).exists()
-  }).unwrap_or_else(|| panic!("compare not found"));
-
   if !Path::new(&ref_file).exists() {
+    ensure!(std::env::var_os("CI").is_none(), "missing reference {}", ref_file);
     fs::rename(last_file, ref_file)?;
-    if Path::new(&diff_file).exists() {
-      fs::remove_file(diff_file)?;
-    }
   } else {
-    let output = Command::new(compare)
-      .arg("-metric")
-      .arg("rmse")
-      .arg(last_file)
-      .arg(&ref_file)
-      .arg(&diff_file)
-      .output()?;
-    if !output.status.success() {
+    let last = Pixels::read(last_file)?;
+    let reference = Pixels::read(&ref_file)?;
+    let different = last.different_from(&reference);
+    if last.size != reference.size || !different.is_empty() {
       if let Some(diagram) = diagram {
         dump_nested(1, &diagram.nodes);
       }
-      panic!("difference {} between {} and {}", String::from_utf8(output.stderr)?, last_file, ref_file);
+      write_diff(&diff_file, last.size, &different);
+      bail!("{} pixels differ between {} {:?} and {} {:?}", different.len(), last_file, last.size, ref_file, reference.size);
     }
     fs::remove_file(last_file)?;
+  }
+  if Path::new(&diff_file).exists() {
     fs::remove_file(diff_file)?;
   }
   Ok(())
+}
+
+fn write_diff(path: &str, size: ISize, different: &[IPoint]) {
+  let mut canvas = Canvas::new(size, Some(Color::WHITE));
+  canvas.fill_with(Color::RED);
+  for point in different {
+    canvas.rectangle(&Rect::from_xywh(point.x as f32, point.y as f32, 1., 1.), 0.);
+  }
+  canvas.write_png(path);
+}
+
+/// Largest difference per color channel to still be considered equal
+const TOLERANCE: u8 = 64;
+
+struct Pixels {
+  size: ISize,
+  bytes: Vec<u8>,
+}
+
+impl Pixels {
+  fn read(path: &str) -> anyhow::Result<Self> {
+    let image = Image::from_encoded(Data::new_copy(&fs::read(path)?)).context("invalid image")?;
+    let size = image.dimensions();
+    let info = ImageInfo::new(size, ColorType::RGBA8888, AlphaType::Premul, None);
+    let mut bytes = vec![0; info.compute_min_byte_size()];
+    let read = image.read_pixels(&info, &mut bytes, info.min_row_bytes(), (0, 0), CachingHint::Disallow);
+    ensure!(read, "cannot decode {}", path);
+    Ok(Self { size, bytes })
+  }
+
+  fn at(&self, x: i32, y: i32) -> Option<&[u8]> {
+    if x < 0 || y < 0 || x >= self.size.width || y >= self.size.height {
+      return None;
+    }
+    let start = (y * self.size.width + x) as usize * 4;
+    Some(&self.bytes[start..start + 4])
+  }
+
+  fn different_from(&self, other: &Self) -> Vec<IPoint> {
+    (0..self.size.height)
+      .flat_map(|y| (0..self.size.width).map(move |x| IPoint::new(x, y)))
+      .filter(|point| !self.has_near(other, point) || !other.has_near(self, point))
+      .collect()
+  }
+
+  /// Platforms rasterize glyphs differently, so a pixel may also match a direct neighbour
+  fn has_near(&self, other: &Self, point: &IPoint) -> bool {
+    let Some(pixel) = other.at(point.x, point.y) else { return true };
+    [0, -1, 1].iter().any(|dy| [0, -1, 1].iter().any(|dx| {
+      self.at(point.x + dx, point.y + dy).is_some_and(|near| {
+        near.iter().zip(pixel).all(|(a, b)| a.abs_diff(*b) <= TOLERANCE)
+      })
+    }))
+  }
 }
 
 pub fn dump_nested(level: usize, nodes: &[Node]) {

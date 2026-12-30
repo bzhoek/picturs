@@ -16,7 +16,7 @@ mod units {
   #[test]
   fn text_fit() {
     let string = r#"
-      set font "Courier"
+      set font "Liberation Mono"
       right
       text "ssh " fit
       text "-L " fit
@@ -24,7 +24,7 @@ mod units {
       text ":localhost:" fit
       text.remote "25 " fit
       text.host "home.hoek.com" fit
-      set font "Helvetica"
+      set font "Liberation Sans"
       line from local.n 1cm up "local port" above
       line from remote.s 1cm down "remote port" below
       line from host.n 1cm up "on host" above

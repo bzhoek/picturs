@@ -28,12 +28,12 @@ fn should_copy_same_attributes_from_line() {
 
 #[test]
 fn should_parse_font() {
-  let string = r#"set font "Menlo" 15pt"#;
+  let string = r#"set font "Liberation Mono" 15pt"#;
   let diagram = create_diagram(string);
   let node = diagram.nodes.first().unwrap();
   match node {
     Node::Font(font) => {
-      assert_eq!("Menlo", font.typeface().family_name());
+      assert_eq!("Liberation Mono",font.typeface().family_name());
       assert_eq!(15., font.size());
     }
     _ => panic!("Expected Font")

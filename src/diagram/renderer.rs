@@ -49,7 +49,7 @@ impl Renderer {
           if let Some(title) = title {
             canvas.fill_with(Color::BLACK);
             let inset = used.with_inset((TEXT_PADDING, TEXT_PADDING));
-            let origin = (inset.left, inset.bottom - 16.);
+            let origin = (inset.left, inset.bottom - canvas.font.metrics().0);
             canvas.draw_paragraph(title, origin, inset.width());
           }
 

@@ -59,9 +59,9 @@ Typos, unknown colours, unknown ids and a missing `-o` all panic. `box 1cm right
 
 ## Steps
 
-- [ ] **1. Finish the current work.** Render `Shape::Text`. Remove the unused `common` and `open_attrs`. Commit together with the uncommitted changes.
+- [x] **1. Finish the current work.** Render `Shape::Text`. Remove the unused `common` and `open_attrs`. Commit together with the uncommitted changes.
   - Done when the 4 text tests differ by no more than the font drift.
-- [ ] **2. Make tests reliable.** Add a small difference tolerance, find `compare` via `PATH`, and assert coordinates for layout. Commit the reference PNGs.
+- [ ] **2. Make tests reliable.** Bundle a font, compare images in Rust with a small tolerance instead of calling `compare`, and assert coordinates for layout. Commit the reference PNGs.
   - Done when the suite passes, a deliberate layout change fails it, and README images show on GitHub.
 - [ ] **3. Fix group shifting.** Shift points of open shapes, store real indices for all shapes, and shift the index entries of nested groups. Write failing tests first.
   - Done when lines and arrows connect correctly in the example above and in a nested group.
@@ -77,5 +77,5 @@ Typos, unknown colours, unknown ids and a missing `-o` all panic. `box 1cm right
 
 ## Open decisions
 
-- **Reference images:** fonts render differently on macOS and Linux. Proposed: run snapshot tests on macOS only, and coordinate tests everywhere. Alternative: bundle a font, which is portable but means regenerating every image.
+- **Reference images:** decided on 2026-12-30 to bundle Liberation Sans and Mono. Tests with Japanese text still need system fonts and only run on macOS.
 - **`src/pic.rs`:** only tests use it. Keep or remove?

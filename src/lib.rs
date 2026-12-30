@@ -3,6 +3,7 @@ use std::sync::{Mutex, OnceLock};
 use env_logger::Env;
 use skia_safe::Rect;
 
+pub mod fonts;
 pub mod skia;
 pub mod diagram;
 pub mod test;

@@ -5,7 +5,8 @@ use std::fmt::Display;
 use std::ops::{Add, Mul};
 
 use crate::diagram::attributes::{Attributes, EdgeMovement};
-use skia_safe::{scalar, Color, Font, FontMgr, FontStyle, Point, Rect, Size, Vector};
+use crate::fonts::default_font;
+use skia_safe::{scalar, Color, Font, Point, Rect, Size, Vector};
 
 use crate::diagram::parser::TEXT_PADDING;
 use crate::diagram::types::EdgeDirection::{Horizontal, Vertical};
@@ -194,8 +195,6 @@ impl Default for Config {
 
 impl Config {
   pub fn new(flow: Continuation) -> Self {
-    let typeface = FontMgr::default().match_family_style("Helvetica", FontStyle::default()).unwrap();
-    let font = Font::from_typeface(typeface, 17.0);
     Self {
       group: ShapeConfig::stroke(Color::TRANSPARENT),
       continuation: flow,
@@ -217,7 +216,7 @@ impl Config {
         stroke: Color::BLUE,
         effect: Effect::default(),
       },
-      font,
+      font: default_font(),
     }
   }
 

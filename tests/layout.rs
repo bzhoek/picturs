@@ -28,7 +28,7 @@ mod tests {
     let size = Size::new(paragraph.min_intrinsic_width(), paragraph.height());
     paragraph.layout(size.width.ceil());
     assert_eq!(size.width, 94.47);
-    assert_eq!(size.height, 34.);
+    assert_eq!(size.height, 40.);
 
     let origin = Point::new(8., 8.);
     canvas.paint_paragraph(&paragraph, origin);
@@ -40,8 +40,8 @@ mod tests {
   }
 
   #[test]
-  fn layout_japanese() {
-    let mut canvas = test_canvas((420, 420));
+  fn paragraph_width() {
+    let canvas = test_canvas((420, 420));
 
     let paragraph = canvas.paragraph("LOREM_IPSUM", 256.0, TextAlign::Left);
     assert_eq!(paragraph.min_intrinsic_width(), 123.75);
@@ -49,8 +49,14 @@ mod tests {
 
     let paragraph = canvas.paragraph(LOREM_IPSUM, 256.0, TextAlign::Left);
     assert_eq!(paragraph.min_intrinsic_width(), 96.41);
-    assert_eq!(paragraph.max_intrinsic_width(), 3276.11); // apparently the whole line
-    assert_eq!(paragraph.height(), 255.);
+    assert_eq!(paragraph.max_intrinsic_width().round(), 3276.); // apparently the whole line
+    assert_eq!(paragraph.height(), 300.);
+  }
+
+  #[test]
+  #[cfg_attr(not(target_os = "macos"), ignore = "Japanese and emoji come from system fonts")]
+  fn layout_japanese() {
+    let mut canvas = test_canvas((420, 420));
 
     let paragraph = canvas.paragraph(EMOJI_IPSUM, 320.0, TextAlign::Left);
     assert_eq!(paragraph.height(), 79.);

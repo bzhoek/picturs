@@ -2,8 +2,10 @@ use std::fs::File;
 use std::io::Write;
 use std::mem;
 
-use skia_safe::{Color, Data, EncodedImageFormat, Font, FontMgr, FontStyle, ISize, Paint, PaintStyle, Path, PathEffect, Point, Rect, scalar, Surface, surfaces};
+use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle, Path, PathEffect, Point, Rect, scalar, Surface, surfaces};
 use skia_safe::textlayout::{FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, StrutStyle, TextAlign, TextStyle};
+
+use crate::fonts;
 
 pub static A5: (i32, i32) = (798, 562);
 
@@ -25,9 +27,6 @@ pub struct Canvas {
 
 impl Canvas {
   pub fn new(size: impl Into<ISize>, background: Option<Color>) -> Canvas {
-    let mut font_collection = FontCollection::new();
-    font_collection.set_default_font_manager(FontMgr::new(), None);
-
     let mut surface = surfaces::raster_n32_premul(size).expect("surface");
     let path = Path::new();
     let mut paint = Paint::default();
@@ -37,15 +36,13 @@ impl Canvas {
     if let Some(color) = background {
       surface.canvas().clear(color);
     }
-    let typeface = FontMgr::default().match_family_style("Helvetica", FontStyle::default()).unwrap();
-    let font = Font::from_typeface(typeface, 17.0);
 
     Canvas {
       surface,
       path,
       paint,
-      font,
-      font_collection,
+      font: fonts::default_font(),
+      font_collection: fonts::collection(),
     }
   }
 
@@ -137,6 +134,7 @@ impl Canvas {
   pub fn paragraph(&self, text: &str, width: f32, align: TextAlign) -> Paragraph {
     let mut textstyle = TextStyle::new();
     textstyle.set_font_size(self.font.size());
+    textstyle.set_font_families(&[self.font.typeface().family_name()]);
     textstyle.set_foreground_paint(&self.paint);
 
     let mut strutstyle = StrutStyle::new();
