@@ -53,6 +53,8 @@ Typos, unknown colours, unknown ids and a missing `-o` all panic. `box 1cm right
 
 ### Bugs found while writing layout tests
 
+All fixed before step 6.
+
 - `same` does nothing for `cylinder`, `ellipse`, `file` and `oval`.
 - A group ignores the edge of its location: `group 10 down from a.s { box }` overlaps `a`.
 - `file` takes its attribute defaults from `box`, so `ht 2u` is twice the height of a box.

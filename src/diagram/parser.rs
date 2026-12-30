@@ -163,10 +163,7 @@ impl<'i> Diagram<'i> {
       ..
     } = &attrs
     {
-      let mut used = Rect::from_xywh(cursor.x, cursor.y, 0., 0.);
-      index.position_rect(location, &mut used);
-
-      let mut inset = Point::new(used.left, used.bottom);
+      let mut inset = *cursor;
       inset.offset((*padding, *padding));
 
       let mut group_config = config.clone();
@@ -183,6 +180,7 @@ impl<'i> Diagram<'i> {
       let measured = Self::group_rect(&bounds, title, *padding, config);
       let mut positioned = measured.with_offset(inset - Point::new(bounds.left, bounds.top));
       Self::adjust_topleft(&config.continuation, &mut positioned);
+      index.position_rect(location, &mut positioned);
       inset.offset(Point::new(positioned.left, positioned.top) - Point::new(measured.left, measured.top));
 
       let (nodes, bounds) = layout(&inset, index)?;
@@ -230,13 +228,12 @@ impl<'i> Diagram<'i> {
     None
   }
 
-  fn cylinder_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> Option<(Rect, Node<'a>)> {
+  fn cylinder_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
     let closed = ClosedAttributes::from(pair, config, &config.cylinder);
     let mut attrs = Self::closed_attrs(closed);
     Self::copy_same_attributes(index, &mut attrs, ShapeName::Cylinder);
 
     if let Attributes::Closed {
-      id,
       title,
       width,
       height,
@@ -250,7 +247,7 @@ impl<'i> Diagram<'i> {
       Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
 
-      index.insert_shape(ShapeName::Cylinder, *id, used);
+      index.add(ShapeName::Cylinder, attrs.clone(), used);
 
       let cylinder = Node::Closed(attrs, used, paragraph, Shape::Cylinder);
       return Some((used, cylinder));
@@ -258,13 +255,12 @@ impl<'i> Diagram<'i> {
     None
   }
 
-  fn ellipse_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> Option<(Rect, Node<'a>)> {
+  fn ellipse_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
     let closed = ClosedAttributes::from(pair, config, &config.ellipse);
     let mut attrs = Self::closed_attrs(closed);
     Self::copy_same_attributes(index, &mut attrs, ShapeName::Ellipse);
 
     if let Attributes::Closed {
-      id,
       title,
       width,
       height,
@@ -277,7 +273,7 @@ impl<'i> Diagram<'i> {
 
       Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
-      index.insert_shape(ShapeName::Ellipse, *id, used);
+      index.add(ShapeName::Ellipse, attrs.clone(), used);
 
       let ellipse = Node::Closed(attrs, used, paragraph, Shape::Ellipse);
       return Some((used, ellipse));
@@ -285,13 +281,12 @@ impl<'i> Diagram<'i> {
     None
   }
 
-  fn file_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let closed = ClosedAttributes::from(pair, config, &config.rectangle);
+  fn file_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
+    let closed = ClosedAttributes::from(pair, config, &config.file);
     let mut attrs = Self::closed_attrs(closed);
     Self::copy_same_attributes(index, &mut attrs, ShapeName::File);
 
     if let Attributes::Closed {
-      id,
       title,
       width,
       height,
@@ -305,7 +300,7 @@ impl<'i> Diagram<'i> {
       Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
 
-      index.insert_shape(ShapeName::File, *id, used);
+      index.add(ShapeName::File, attrs.clone(), used);
 
       let file = Node::Closed(attrs, used, paragraph, Shape::File);
       return Some((used, file));
@@ -313,13 +308,12 @@ impl<'i> Diagram<'i> {
     None
   }
 
-  fn oval_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> Option<(Rect, Node<'a>)> {
+  fn oval_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
     let closed = ClosedAttributes::from(pair, config, &config.oval);
     let mut attrs = Self::closed_attrs(closed);
     Self::copy_same_attributes(index, &mut attrs, ShapeName::Oval);
 
     if let Attributes::Closed {
-      id,
       title,
       width,
       height,
@@ -330,9 +324,9 @@ impl<'i> Diagram<'i> {
       let (paragraph, size) = Self::paragraph_sized(title.as_deref(), width, height, config, &config.oval);
       let mut used = Rect::from_point_and_size(*cursor, size);
 
-      Self::position_rect_on_edge(&config.continuation.start, location, &mut used);
+      Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
-      index.insert_shape(ShapeName::Oval, *id, used);
+      index.add(ShapeName::Oval, attrs.clone(), used);
 
       let oval = Node::Closed(attrs, used, paragraph, Shape::Oval);
       return Some((used, oval));
@@ -746,14 +740,6 @@ impl<'i> Diagram<'i> {
 
     let height = paragraph.as_ref().map(|paragraph| height.max(paragraph.height)).unwrap_or(height);
     (paragraph, Size::new(width, height))
-  }
-
-  fn position_rect_on_edge(start: &Edge, location: &Option<(Edge, Vec<Displacement>, ObjectEdge)>, used: &mut Rect) {
-    let start = match location {
-      Some((edge, _, _)) => edge,
-      None => start
-    };
-    start.offset(used);
   }
 
   fn adjust_topleft(continuation: &Continuation, used: &mut Rect) {

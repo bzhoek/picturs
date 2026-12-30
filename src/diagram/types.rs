@@ -213,7 +213,7 @@ impl Config {
         height: WIDTH.pixels(),
         radius: 8.0,
         space: 0.0,
-        stroke: Color::BLUE,
+        stroke: Color::BLACK,
         effect: Effect::default(),
       },
       font: default_font(),

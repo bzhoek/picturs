@@ -79,6 +79,48 @@ fn location_from_edge() {
 }
 
 #[test]
+fn location_of_group() {
+  for (location, group) in [
+    ("10 right from a.e", ltrb(82.5, -31.5, 170.5, 32.5)),
+    ("10 down from a.s", ltrb(-7.5, 34.5, 80.5, 98.5)),
+    (".nw 10 right from a.ne", ltrb(82.5, -23.5, 170.5, 40.5)),
+    ("10 down", ltrb(-7.5, 34.5, 80.5, 98.5)),
+  ] {
+    let string = format!("box.a group.g pd 8 {location} {{ box.b }}");
+    assert_eq!(group, rect_of(&string, "g"), "{string}");
+    assert_eq!(group.with_inset((8., 8.)), rect_of(&string, "b"), "{string}");
+  }
+}
+
+#[test]
+fn offset_of_first_shape_is_ignored() {
+  for shape in BOXED {
+    assert_eq!(ltrb(-35.5, 0.5, 36.5, 48.5), rect_of(&format!("down {shape}.a 10 right"), "a"), "{shape}");
+  }
+}
+
+#[test]
+fn factor_of_default_size() {
+  for shape in BOXED {
+    let rect = rect_of(&format!("{shape}.a wd 2u ht 3u"), "a");
+    assert_eq!((144., 144.), (rect.width(), rect.height()), "{shape}");
+  }
+  let rect = rect_of("file.a wd 2u ht 3u", "a");
+  assert_eq!((96., 216.), (rect.width(), rect.height()));
+}
+
+#[test]
+fn number_without_unit_before_keyword() {
+  for (string, equal) in [
+    ("box.a box.b 10 up from a.n", "box.a box.b 10px up from a.n"),
+    ("box rad 4 invisible", "box rad 4px invisible"),
+    ("box rad 4 invis", "box rad 4px invis"),
+  ] {
+    assert_eq!(create_diagram(equal).nodes, create_diagram(string).nodes, "{string}");
+  }
+}
+
+#[test]
 fn text_grows_height_from_center() {
   let line = Config::default().font.metrics().0;
   for shape in BOXED {
@@ -102,7 +144,10 @@ fn text_size() {
 
 #[test]
 fn same_repeats_size() {
-  assert_eq!(ltrb(100.5, -29.5, 200.5, 30.5), rect_of("box wd 100 ht 60 box.b same", "b"));
+  for shape in ["box", "cylinder", "ellipse", "file", "oval"] {
+    let string = format!("{shape} wd 100 ht 60 {shape}.b same");
+    assert_eq!(ltrb(100.5, -29.5, 200.5, 30.5), rect_of(&string, "b"), "{string}");
+  }
   assert_eq!(ltrb(60.5, -29.5, 120.5, 30.5), rect_of("circle ht 60 circle.b same", "b"));
 }
 
