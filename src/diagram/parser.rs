@@ -11,8 +11,8 @@ use crate::diagram::conversion::Conversion;
 use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, CommonAttributes, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Movement, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, BLOCK_PADDING, HEIGHT};
-use crate::skia::Canvas;
+use crate::diagram::types::{Caption, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Movement, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, BLOCK_PADDING, HEIGHT};
+use crate::skia::{Canvas, Effect};
 
 #[cfg(test)]
 mod tests;
@@ -81,10 +81,7 @@ impl<'i> Diagram<'i> {
           used.offset(offset);
           Self::shift_nodes(nodes, offset, index);
         }
-        Node::Primitive(ref mut attrs, _) => {
-          attrs.used.offset(offset);
-        }
-        Node::Closed(idx,_, ref mut used, _, _) => {
+        Node::Closed(idx, _, ref mut used, _, _) => {
           used.offset(offset);
           index.offset(*idx, offset);
         }
@@ -238,9 +235,8 @@ impl<'i> Diagram<'i> {
 
       Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
-      index.add(ShapeName::Circle, attrs.clone(), used);
-
-      let circle = Node::Closed(0, attrs, used, paragraph, Shape::Circle);
+      let idx = index.add(ShapeName::Circle, attrs.clone(), used);
+      let circle = Node::Closed(idx, attrs, used, paragraph, Shape::Circle);
       return Some((used, circle));
     }
     None
@@ -266,9 +262,9 @@ impl<'i> Diagram<'i> {
       Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
 
-      index.insert_shape(ShapeName::Cylinder, *id, used);
+      let idx = index.insert_shape(ShapeName::Cylinder, *id, used);
 
-      let cylinder = Node::Closed(0, attrs, used, paragraph, Shape::Cylinder);
+      let cylinder = Node::Closed(idx,attrs, used, paragraph, Shape::Cylinder);
       return Some((used, cylinder));
     }
     None
@@ -293,9 +289,9 @@ impl<'i> Diagram<'i> {
 
       Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
-      index.insert_shape(ShapeName::Ellipse, *id, used);
+      let idx = index.insert_shape(ShapeName::Ellipse, *id, used);
 
-      let ellipse = Node::Closed(0, attrs, used, paragraph, Shape::Ellipse);
+      let ellipse = Node::Closed(idx,attrs, used, paragraph, Shape::Ellipse);
       return Some((used, ellipse));
     }
     None
@@ -321,9 +317,9 @@ impl<'i> Diagram<'i> {
       Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
 
-      index.insert_shape(ShapeName::File, *id, used);
+      let idx = index.insert_shape(ShapeName::File, *id, used);
 
-      let file = Node::Closed(0, attrs, used, paragraph, Shape::File);
+      let file = Node::Closed(idx,attrs, used, paragraph, Shape::File);
       return Some((used, file));
     }
     None
@@ -348,9 +344,9 @@ impl<'i> Diagram<'i> {
 
       Self::position_rect_on_edge(&config.continuation.start, location, &mut used);
       index.position_rect(location, &mut used);
-      index.insert_shape(ShapeName::Oval, *id, used);
+      let idx = index.insert_shape(ShapeName::Oval, *id, used);
 
-      let oval = Node::Closed(0, attrs, used, paragraph, Shape::Oval);
+      let oval = Node::Closed(idx,attrs, used, paragraph, Shape::Oval);
       return Some((used, oval));
     }
     None
@@ -613,11 +609,28 @@ impl<'i> Diagram<'i> {
     Self::adjust_topleft(&config.continuation, &mut used);
     index.position_rect(&location, &mut used);
 
-    index.insert_shape(ShapeName::Text, id, used);
+    let idx = index.insert_shape(ShapeName::Text, id, used);
 
-    let common = CommonAttributes::new(id, used, Color::BLACK, 1.);
-    let shape = Shape::Text(paragraph, location);
-    let text = Node::Primitive(common, shape);
+    let shape = Shape::Text(paragraph, location.clone());
+    let attrs = Attributes::Closed {
+      id,
+      index: 0,
+      same: false,
+      width: Some(used.width()),
+      height: Some(used.height()),
+      padding: 0.,
+      radius: 0.,
+      space: 0.,
+      title: None,
+      location,
+      endings: None,
+      stroke: Color::BLACK,
+      fill: Color::TRANSPARENT,
+      text: Color::BLACK,
+      thickness: 1.,
+      effect: Effect::Solid,
+    };
+    let text = Node::Closed(idx, attrs, used, None, shape);
     Some((used, text))
   }
 
@@ -711,7 +724,6 @@ impl<'i> Diagram<'i> {
         }
       }
     });
-
   }
 
   fn displace_from_start(start: Point, movement: &Option<Displacement>, flow: &Continuation, default: f32) -> Point {
@@ -769,9 +781,6 @@ impl<'i> Diagram<'i> {
   fn find_nodes<'a>(nodes: &'a [Node], node_id: &str) -> Option<&'a Node<'a>> {
     nodes.iter().find(|node| {
       match node {
-        Node::Primitive(common, ..) => {
-          common.id == Some(node_id)
-        }
         Node::Group(Attributes::Closed { id, .. }, _, nodes) => {
           if let Some(id) = id {
             if id == &node_id {
@@ -783,33 +792,6 @@ impl<'i> Diagram<'i> {
         _ => false,
       }
     })
-  }
-
-  pub fn node_mut(&mut self, id: &str, movements: Vec<Displacement>) {
-    if let Node::Primitive(ref mut rect, _) = Diagram::find_nodes_mut(&mut self.nodes, id).unwrap() {
-      for movement in movements.iter() {
-        rect.used.offset(movement.offset());
-      }
-    }
-  }
-
-  fn find_nodes_mut<'a: 'i>(nodes: &'i mut [Node<'a>], node_id: &str) -> Option<&'i mut Node<'a>> {
-    for node in nodes.iter_mut() {
-      match node {
-        Node::Primitive(common, _) => {
-          if common.id == Some(node_id) {
-            return Some(node);
-          }
-        }
-        Node::Group(_, _, nodes) => {
-          if let Some(node) = Self::find_nodes_mut(nodes, node_id) {
-            return Some(node);
-          }
-        }
-        _ => {}
-      }
-    }
-    None
   }
 
   pub fn render_to_file(&mut self, filepath: &str) {

@@ -24,24 +24,6 @@ impl Display for R {
     write!(f, "({:>6.1},{:>6.1})-({:>6.1},{:>6.1})", self.0.left, self.0.top, self.0.right, self.0.bottom)
   }
 }
-#[derive(Debug, PartialEq)]
-pub struct CommonAttributes<'a> {
-  pub(crate) id: Option<&'a str>,
-  pub used: Rect,
-  pub(crate) stroke: Color,
-  pub(crate) thickness: f32,
-}
-
-impl<'a> CommonAttributes<'a> {
-  pub(crate) fn new(id: Option<&'a str>, used: Rect, stroke: Color, thickness: f32) -> Self {
-    Self {
-      id,
-      used,
-      stroke,
-      thickness,
-    }
-  }
-}
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, PartialEq)]
@@ -49,7 +31,6 @@ pub enum Node<'a> {
   Canvas(Size),
   Grid,
   Group(Attributes<'a>, Used, Vec<Node<'a>>),
-  Primitive(CommonAttributes<'a>, Shape),
   Closed(usize, Attributes<'a>, Used, Option<Paragraph>, Shape),
   Open(Attributes<'a>, Rect, Shape),
   Font(Font),

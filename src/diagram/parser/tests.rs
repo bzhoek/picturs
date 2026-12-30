@@ -2,11 +2,12 @@ use std::ops::Mul;
 
 use skia_safe::{Point, Rect, Vector};
 
+use crate::diagram::attributes::Attributes;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::create_diagram;
 use crate::diagram::index::Index;
 use crate::diagram::parser::{Diagram, Rule};
-use crate::diagram::types::{Config, Displacement, Edge, Node, Unit};
+use crate::diagram::types::{Config, Displacement, Edge, Node, Shape, Unit};
 
 // static TQBF: &str = "the quick brown fox jumps over the lazy dog";
 
@@ -53,6 +54,31 @@ fn parse_multiple_directions() {
   let offset = Vector::new(-1., 0.);
   let result = offset.mul(3.);
   assert_eq!(result, Point::new(-3., 0.));
+}
+
+#[test]
+fn line_starts_at_closed_shape_in_shifted_group() {
+  for shape in ["box", "circle", "cylinder", "ellipse", "file", "oval", "text"] {
+    let string = format!(r#"
+      box "First"
+      group {{
+        down
+        {shape}.target "Target"
+        box "Last"
+      }}
+      line from target.s 1cm down
+      "#);
+    let diagram = create_diagram(&string);
+
+    let Node::Group(_, _, children) = &diagram.nodes[1] else { panic!("Expected Group") };
+    let used = children.iter().find_map(|node| match node {
+      Node::Closed(_, Attributes::Closed { id: Some("target"), .. }, used, ..) => Some(used),
+      _ => None
+    }).unwrap();
+    let Node::Open(_, _, Shape::Line(points, ..)) = &diagram.nodes[2] else { panic!("Expected Line") };
+
+    assert_eq!(Edge::from("s").edge_point(used), points[0], "{shape}");
+  }
 }
 
 #[test]

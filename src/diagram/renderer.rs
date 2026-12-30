@@ -7,7 +7,7 @@ use skia_safe::{Color, PaintStyle, Point, Rect};
 
 use crate::diagram::attributes::Attributes;
 use crate::diagram::parser::TEXT_PADDING;
-use crate::diagram::types::Node::{Closed, Group, Open, Primitive};
+use crate::diagram::types::Node::{Closed, Group, Open};
 use crate::diagram::types::{Caption, Ending, Endings, Length, Node, Paragraph, Radius, Shape, Unit};
 use crate::skia::Canvas;
 use crate::skia::Effect::{Dotted, Solid};
@@ -58,10 +58,6 @@ impl Renderer {
             canvas.rectangle(used, *radius);
           }
         }
-        Primitive(common, shape) => {
-          let used = Self::align_rect(&common.used, common.thickness);
-          Self::render_shape(canvas, &used, &common.stroke, shape, &common.thickness);
-        }
         Open(Attributes::Open { thickness, stroke, .. }, used, shape) => {
           let used = Self::align_rect(used, *thickness);
           Self::render_shape(canvas, &used, stroke, shape, thickness);
@@ -77,6 +73,7 @@ impl Renderer {
             Shape::File => canvas.file(&used),
             Shape::Oval => canvas.oval(&used),
             Shape::Cylinder => canvas.cylinder(&used),
+            Shape::Text(paragraph, _) => Self::render_text(canvas, &used, paragraph),
             _ => {}
           }
 
@@ -171,14 +168,15 @@ impl Renderer {
       }
       Shape::Line(points, caption, endings) =>
         Self::render_line(canvas, used, points, caption, endings),
-      Shape::Text(paragraph, _) => {
-        if paragraph.widths.len() > 1 {
-          Self::render_paragraph(canvas, used, &paragraph.text);
-        } else {
-          canvas.text(&paragraph.text, (used.left, used.top + canvas.font.metrics().0));
-        }
-      }
       _ => warn!("Cannot render: {:?}", shape),
+    }
+  }
+
+  fn render_text(canvas: &mut Canvas, used: &Rect, paragraph: &Paragraph) {
+    if paragraph.widths.len() > 1 {
+      Self::render_paragraph(canvas, used, &paragraph.text);
+    } else {
+      canvas.text(&paragraph.text, (used.left, used.top + canvas.font.metrics().0));
     }
   }
 
@@ -313,9 +311,6 @@ impl Renderer {
         Group(_attrs, used, nodes) => {
           used.top += 16.;
           Self::final_placement(nodes);
-        }
-        Primitive(common, _) => {
-          common.used.top += 16.;
         }
         _ => {}
       }

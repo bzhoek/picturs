@@ -140,9 +140,6 @@ pub fn dump_nested(level: usize, nodes: &[Node]) {
       Node::Open(attrs, used, shape) => {
         println!("{} {}. Open {:?} used {:?} attrs: {:?}", indent, index, shape, used, attrs);
       }
-      Node::Primitive(attrs, shape) => {
-        println!("{} {}. Primitive {:?} {:?}", indent, index, shape, attrs);
-      }
       Node::Font(_) => {}
       Node::Move(rect) => {
         println!("{} {}. Move used {:?}", indent, index, rect);

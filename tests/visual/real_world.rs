@@ -294,7 +294,7 @@ mod real_world {
       move
       box.alexa "Alexa"
     }
-    line from hap.e to hapf.w "fork"
+    line from hap.e to hapf.n "fork"
     "#;
     assert_diagram!(string, None);
   }

@@ -227,7 +227,7 @@ impl Conversion {
       .find(|pair| pair.as_rule() == Rule::object_edge)
       .map(Self::object_edge_from)
       .unwrap();
-    Movement::ObjectStart { object }
+    Movement::ObjectEnd { object }
   }
 
   pub(crate) fn length_in(pair: &Pair<Rule>, rule: Rule, unit: &Unit) -> Option<Length> {
