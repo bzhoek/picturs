@@ -67,7 +67,7 @@ Typos, unknown colours, unknown ids and a missing `-o` all panic. `box 1cm right
   - Done when lines and arrows connect correctly in the example above and in a nested group.
 - [x] **4. Fix the grammar.** Put the longest alternatives first. Support `mm`, `solid`, `move to` and `box -> at last box`.
   - Done when every input in the table above has a passing test.
-- [ ] **5. Return errors.** Make `parse_string` return `Result`, with line and column in messages. Report unknown ids. Changes the public API.
+- [x] **5. Return errors.** Make `parse_string` return `Result`, with line and column in messages. Report unknown ids. Changes the public API.
   - Done when no invalid input tested makes the CLI panic.
 - [ ] **6. Remove duplication.** One builder for closed shapes, one attribute struct per kind. Depends on 2 and 3.
   - Done when the suite passes without changes to reference images.

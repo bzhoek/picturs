@@ -1,5 +1,6 @@
 use log::{debug, warn};
 use pest::iterators::{Pair, Pairs};
+use pest::Parser;
 use pest_derive::Parser;
 use skia_safe::{Color, ISize, Point, Rect, Size};
 use std::ops::Add;
@@ -7,6 +8,7 @@ use std::path::Path;
 
 use crate::diagram::attributes::{Attributes, ClosedAttributes, OpenAttributes};
 use crate::diagram::bounds::Bounds;
+use crate::diagram::check::check_statement;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
@@ -20,6 +22,9 @@ mod tests;
 #[derive(Parser)]
 #[grammar = "picturs.pest"]
 pub struct DiagramParser;
+
+/// Has the line and column of the mistake in `line_col`
+pub type ParseError = Box<pest::error::Error<Rule>>;
 
 #[derive(Debug)]
 pub struct Diagram<'a> {
@@ -39,27 +44,29 @@ impl<'i> Diagram<'i> {
     }
   }
 
-  pub fn parse_string(&mut self, string: &'i str) -> Pairs<'i, Rule> {
-    let top = Conversion::pairs_for(Rule::picture, string);
+  /// Leaves the diagram unchanged when it returns an error
+  pub fn parse_string(&mut self, string: &'i str) -> Result<Pairs<'i, Rule>, ParseError> {
+    let top = DiagramParser::parse(Rule::picture, string)?;
     let config = Config::default();
     let mut index = Index::default();
 
     let cursor = Point::new(0.5, 0.5);
     let node = Node::Font(config.font.clone());
     let _ast = vec![node];
-    let (ast, bounds) = Self::nodes_from(top.clone(), vec![], &cursor, config, &mut index);
+    let (ast, bounds) = Self::nodes_from(top.clone(), vec![], &cursor, config, &mut index)?;
     self.nodes = ast;
     self.bounds = bounds;
-    top
+    Ok(top)
   }
 
   pub fn nodes_from<'a>(pairs: Pairs<'a, Rule>, mut ast: Vec<Node<'a>>, offset: &Point, mut config: Config, index: &mut Index<'a>)
-                        -> (Vec<Node<'a>>, Rect) {
+                        -> Result<(Vec<Node<'a>>, Rect), ParseError> {
     let mut bounds = Rect::from_xywh(offset.x, offset.y, 0., 0.);
     let mut cursor = Point::new(offset.x, offset.y);
 
     for pair in pairs.into_iter() {
-      let result = Self::node_from(pair, &mut config, index, &mut cursor);
+      check_statement(&pair, index)?;
+      let result = Self::node_from(pair, &mut config, index, &mut cursor)?;
 
       if let Some((rect, node)) = result {
         match node {
@@ -70,14 +77,14 @@ impl<'i> Diagram<'i> {
         Bounds::bounds_from_rect(&mut bounds, rect);
       }
     }
-    (ast, bounds)
+    Ok((ast, bounds))
   }
 
-  fn node_from<'a>(pair: Pair<'a, Rule>, config: &mut Config, index: &mut Index<'a>, cursor: &mut Point) -> Option<(Rect, Node<'a>)> {
+  fn node_from<'a>(pair: Pair<'a, Rule>, config: &mut Config, index: &mut Index<'a>, cursor: &mut Point) -> Result<Option<(Rect, Node<'a>)>, ParseError> {
     let result = match pair.as_rule() {
       Rule::grid => Some((Rect::new_empty(), Node::Grid)),
       Rule::canvas => Self::canvas_from(&pair, config),
-      Rule::group => Self::group_from(&pair, config, index, cursor, &config.group),
+      Rule::group => Self::group_from(&pair, config, index, cursor, &config.group)?,
       Rule::circle => Self::circle_from(&pair, config, index, cursor),
       Rule::cylinder => Self::cylinder_from(&pair, config, index, cursor),
       Rule::ellipse => Self::ellipse_from(&pair, config, index, cursor),
@@ -128,7 +135,7 @@ impl<'i> Diagram<'i> {
         None
       }
     };
-    result
+    Ok(result)
   }
 
   fn canvas_from<'a>(pair: &Pair<'a, Rule>, config: &mut Config) -> Option<(Rect, Node<'a>)> {
@@ -144,7 +151,7 @@ impl<'i> Diagram<'i> {
     Some((Rect::from_size(size), Node::Canvas(size)))
   }
 
-  fn group_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point, shape: &ShapeConfig) -> Option<(Rect, Node<'a>)> {
+  fn group_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point, shape: &ShapeConfig) -> Result<Option<(Rect, Node<'a>)>, ParseError> {
     let closed = ClosedAttributes::from(pair, config, shape);
     let mut attrs = Self::closed_attrs(closed);
     Self::copy_same_attributes(index, &mut attrs, ShapeName::Group);
@@ -172,20 +179,20 @@ impl<'i> Diagram<'i> {
 
       // The position depends on the size, so measure on a copy of the index first.
       // Shifting afterwards would detach children from the shapes outside that they refer to.
-      let (_, bounds) = layout(&inset, &mut index.clone());
+      let (_, bounds) = layout(&inset, &mut index.clone())?;
       let measured = Self::group_rect(&bounds, title, *padding, config);
       let mut positioned = measured.with_offset(inset - Point::new(bounds.left, bounds.top));
       Self::adjust_topleft(&config.continuation, &mut positioned);
       inset.offset(Point::new(positioned.left, positioned.top) - Point::new(measured.left, measured.top));
 
-      let (nodes, bounds) = layout(&inset, index);
+      let (nodes, bounds) = layout(&inset, index)?;
       let used = Self::group_rect(&bounds, title, *padding, config);
 
       index.add(ShapeName::Group, attrs.clone(), used);
 
-      return Some((used, Node::Group(attrs, used, nodes)));
+      return Ok(Some((used, Node::Group(attrs, used, nodes))));
     }
-    None
+    Ok(None)
   }
 
   fn group_rect(bounds: &Rect, title: &Option<String>, padding: f32, config: &Config) -> Rect {
@@ -692,7 +699,7 @@ impl<'i> Diagram<'i> {
     let unit = &config.unit;
     inner.for_each(|pair| {
       match pair.as_rule() {
-        Rule::stroke => shape.stroke = Conversion::color_from(pair).unwrap(),
+        Rule::stroke => shape.stroke = Conversion::color_from(pair).unwrap_or(shape.stroke),
         Rule::padding => shape.padding = Conversion::length_from(pair, unit).pixels(),
         Rule::effect => shape.effect = Conversion::effect_from(pair),
         Rule::height => shape.height = Conversion::length_from(pair, unit).pixels(),
@@ -774,12 +781,12 @@ impl<'i> Diagram<'i> {
     })
   }
 
-  pub fn render_to_file(&mut self, filepath: &str) {
-    let mut canvas = Canvas::new(self.size, None);
-    self.write_to_file(filepath, &mut canvas);
+  pub fn render_to_file(&mut self, filepath: &str) -> anyhow::Result<()> {
+    let mut canvas = Canvas::try_new(self.size, None)?;
+    self.write_to_file(filepath, &mut canvas)
   }
 
-  pub fn shrink_to_file<P: AsRef<Path>>(&mut self, path: P, background: Option<Color>) {
+  pub fn shrink_to_file<P: AsRef<Path>>(&mut self, path: P, background: Option<Color>) -> anyhow::Result<()> {
     let rect = self.nodes.iter().find_map(|node| match node {
       Node::Canvas(size) => Some(Rect::from_size(*size)),
       _ => None
@@ -788,11 +795,11 @@ impl<'i> Diagram<'i> {
     let rect = rect.with_outset(self.inset);
     let size = ISize::new(rect.width() as i32, rect.height() as i32);
 
-    let mut canvas = Canvas::new(size, background);
-    self.write_to_file(path, &mut canvas);
+    let mut canvas = Canvas::try_new(size, background)?;
+    self.write_to_file(path, &mut canvas)
   }
 
-  fn write_to_file<P: AsRef<Path>>(&mut self, filepath: P, canvas: &mut Canvas) {
+  fn write_to_file<P: AsRef<Path>>(&mut self, filepath: P, canvas: &mut Canvas) -> anyhow::Result<()> {
     if self.nodes.iter().any(|node| matches!(node, Node::Grid)) {
       Renderer::render_grid(canvas, self.inset);
     }
@@ -802,7 +809,7 @@ impl<'i> Diagram<'i> {
     canvas.translate(dx, dy);
 
     Renderer::render_to_canvas(canvas, &self.nodes);
-    canvas.write_png(filepath);
+    canvas.write_png(filepath)
   }
 }
 

@@ -78,13 +78,13 @@ pub fn assert_canvas_from_function(canvas: Canvas, path: &Path, function_name: V
 
 fn assert_canvas(mut canvas: Canvas, prefix: &str) -> anyhow::Result<()> {
   let last_file = format!("{}-last.png", prefix);
-  canvas.write_png(&last_file);
+  canvas.write_png(&last_file)?;
   assert_png(prefix, &last_file, None)
 }
 
 fn assert_diagram(mut diagram: Diagram, prefix: &str, background: Option<Color>) -> anyhow::Result<()> {
   let last_file = format!("{}-last.png", prefix);
-  diagram.shrink_to_file(&last_file, background);
+  diagram.shrink_to_file(&last_file, background)?;
   assert_png(prefix, &last_file, Some(&diagram))
 }
 
@@ -103,7 +103,7 @@ pub fn assert_png(prefix: &str, last_file: &str, diagram: Option<&Diagram>) -> a
       if let Some(diagram) = diagram {
         dump_nested(1, &diagram.nodes);
       }
-      write_diff(&diff_file, last.size, &different);
+      write_diff(&diff_file, last.size, &different)?;
       bail!("{} pixels differ between {} {:?} and {} {:?}", different.len(), last_file, last.size, ref_file, reference.size);
     }
     fs::remove_file(last_file)?;
@@ -114,13 +114,13 @@ pub fn assert_png(prefix: &str, last_file: &str, diagram: Option<&Diagram>) -> a
   Ok(())
 }
 
-fn write_diff(path: &str, size: ISize, different: &[IPoint]) {
+fn write_diff(path: &str, size: ISize, different: &[IPoint]) -> anyhow::Result<()> {
   let mut canvas = Canvas::new(size, Some(Color::WHITE));
   canvas.fill_with(Color::RED);
   for point in different {
     canvas.rectangle(&Rect::from_xywh(point.x as f32, point.y as f32, 1., 1.), 0.);
   }
-  canvas.write_png(path);
+  canvas.write_png(path)
 }
 
 /// Largest difference per color channel to still be considered equal.
