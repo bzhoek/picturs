@@ -65,7 +65,7 @@ Typos, unknown colours, unknown ids and a missing `-o` all panic. `box 1cm right
   - Done when the suite passes, a deliberate layout change fails it, and README images show on GitHub.
 - [x] **3. Fix group shifting.** Lay out each group twice, first to measure and then in its final position, instead of shifting nodes and index entries. Write failing tests first.
   - Done when lines and arrows connect correctly in the example above and in a nested group.
-- [ ] **4. Fix the grammar.** Put the longest alternatives first. Support `mm`, `solid`, `move to` and `box -> at last box`.
+- [x] **4. Fix the grammar.** Put the longest alternatives first. Support `mm`, `solid`, `move to` and `box -> at last box`.
   - Done when every input in the table above has a passing test.
 - [ ] **5. Return errors.** Make `parse_string` return `Result`, with line and column in messages. Report unknown ids. Changes the public API.
   - Done when no invalid input tested makes the CLI panic.

@@ -77,7 +77,8 @@ impl Renderer {
             _ => {}
           }
 
-          if let (Some(_endings), Some((my, displacements, _))) = (endings, location) {
+          let connector = location.as_ref().filter(|(_, displacements, _)| !displacements.is_empty());
+          if let (Some(_endings), Some((my, displacements, _))) = (endings, connector) {
             let mut points: Vec<Point> = vec![];
             let mut point = my.edge_point(&used);
             canvas.move_to(point.x, point.y);

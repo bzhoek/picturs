@@ -171,6 +171,7 @@ impl<'a> ClosedAttributes<'a> {
         Rule::height => attrs.height = Conversion::length_from_(pair, &config.unit, shape.height).pixels().into(),
         Rule::width => attrs.width = Conversion::length_from_(pair, &config.unit, shape.width).pixels().into(),
         Rule::padding => attrs.padding = Conversion::length_from(pair, &config.unit).pixels(),
+        Rule::space => attrs.space = Conversion::length_from(pair, &config.unit).pixels(),
         Rule::location => attrs.location = Some(Conversion::location_from(pair, &config.unit)),
         Rule::stroke => attrs.stroke = Conversion::color_from(pair).unwrap_or(attrs.stroke),
         Rule::fill => attrs.fill = Conversion::color_from(pair).unwrap_or(attrs.fill),

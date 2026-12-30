@@ -225,7 +225,7 @@ impl Conversion {
   pub(crate) fn abs_movement_from(pair: Pair<Rule>) -> Movement {
     let object = pair.into_inner()
       .find(|pair| pair.as_rule() == Rule::object_edge)
-      .map(Self::object_edge_from)
+      .map(Self::object_edge_from_degrees)
       .unwrap();
     Movement::ObjectEnd { object }
   }
@@ -277,18 +277,6 @@ impl Conversion {
   pub(crate) fn length_into(attributes: &Pair<Rule>, unit: &Unit) -> Option<f32> {
     Conversion::length_in(attributes, Rule::length, unit)
       .map(|length| length.pixels())
-  }
-
-  fn object_edge_from(pair: Pair<Rule>) -> ObjectEdge {
-    Self::object_edge_from_default(pair, &Edge::default())
-  }
-
-  fn object_edge_from_default(pair: Pair<Rule>, default: &Edge) -> ObjectEdge {
-    let mut inner = pair.into_inner();
-    let id = Self::next_to_string(&mut inner).unwrap();
-    let edge = Self::next_to_string(&mut inner);
-    let edge = edge.map(Edge::from).unwrap_or(default.clone());
-    ObjectEdge::new(id, edge)
   }
 
   fn object_edge_from_degrees(pair: Pair<Rule>) -> ObjectEdge {
@@ -349,11 +337,11 @@ impl Conversion {
     Displacement { length, edge: direction.into() }
   }
 
-  pub(crate) fn displacements_from(pair: &Pair<Rule>, unit: &Unit) -> Option<Vec<Displacement>> {
+  pub(crate) fn movements_for(pair: &Pair<Rule>, unit: &Unit) -> Option<Vec<Movement>> {
     Rules::find_rule(pair, Rule::movements)
       .map(|pair| {
         pair.into_inner()
-          .map(|inner| Self::displacement_from(inner, unit))
+          .map(|inner| Self::movement_from(inner, unit))
           .collect::<Vec<_>>()
       })
   }
@@ -477,6 +465,7 @@ impl Conversion {
     match pair.as_str() {
       "dashed" => Effect::Dashed,
       "dotted" => Effect::Dotted,
+      "solid" => Effect::Solid,
       _ => panic!("Unknown effect {:?}", pair.as_str()),
     }
   }

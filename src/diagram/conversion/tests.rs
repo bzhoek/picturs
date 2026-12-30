@@ -112,26 +112,14 @@ mod object_edge_degrees {
 
     let object = subject("a.180");
     assert_eq!(object, ObjectEdge::new("a", Edge::below()));
-  }
 
-  fn subject(string: &str) -> ObjectEdge {
-    let pair = Conversion::pair_for(Rule::object_edge, string);
-    Conversion::object_edge_from_degrees(pair)
-  }
-}
-
-mod object_edge {
-  use super::*;
-
-  #[test]
-  fn with_vertical_fraction() {
     let object = subject("a.w");
     assert_eq!(object, ObjectEdge::new("a", Edge::left()));
   }
 
   fn subject(string: &str) -> ObjectEdge {
     let pair = Conversion::pair_for(Rule::object_edge, string);
-    Conversion::object_edge_from(pair)
+    Conversion::object_edge_from_degrees(pair)
   }
 }
 
