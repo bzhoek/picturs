@@ -87,7 +87,8 @@ size = { size_ }
 size_ = _{ number ~ unit? }
 number = @{ (ASCII_DIGIT+ ~ decimals?) | decimals }
 decimals = _{ "." ~ ASCII_DIGIT+ }
-unit = { "in" | "cm" | "mm" | "pt" | "pc" | "px" | "u" }
+// `10 up` and `4 invisible` are a number without a unit
+unit = @{ !("up" | "invis") ~ ("in" | "cm" | "mm" | "pt" | "pc" | "px" | "u") }
 
 location = { edge_point? ~ (rel_movement+ ~ (last_object | from_object)? | "at" ~ (last_object | from_object)) }
 rel_movement = { offset ~ direction }

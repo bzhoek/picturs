@@ -79,6 +79,17 @@ fn location_from_edge() {
 }
 
 #[test]
+fn number_without_unit_before_keyword() {
+  for (string, equal) in [
+    ("box.a box.b 10 up from a.n", "box.a box.b 10px up from a.n"),
+    ("box rad 4 invisible", "box rad 4px invisible"),
+    ("box rad 4 invis", "box rad 4px invis"),
+  ] {
+    assert_eq!(create_diagram(equal).nodes, create_diagram(string).nodes, "{string}");
+  }
+}
+
+#[test]
 fn text_grows_height_from_center() {
   let line = Config::default().font.metrics().0;
   for shape in BOXED {
