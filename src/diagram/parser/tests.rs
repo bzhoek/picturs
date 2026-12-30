@@ -1,13 +1,16 @@
 use std::ops::Mul;
 
-use skia_safe::{Point, Rect, Vector};
+use pest::Parser;
+use skia_safe::{Point, Rect, Size, Vector};
 
 use crate::diagram::attributes::Attributes;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::create_diagram;
 use crate::diagram::index::Index;
-use crate::diagram::parser::{Diagram, Rule};
+use crate::diagram::parser::{Diagram, DiagramParser, Rule};
+use crate::diagram::renderer::Renderer;
 use crate::diagram::types::{Config, Displacement, Edge, Node, Shape, Unit};
+use crate::skia::{Canvas, Effect};
 
 // static TQBF: &str = "the quick brown fox jumps over the lazy dog";
 
@@ -169,6 +172,74 @@ fn line_starts_at_dot_in_shifted_group() {
 }
 
 #[test]
+fn long_attribute_names_equal_short_names() {
+  for (long, short) in [
+    ("width 1cm", "wd 1cm"),
+    ("wid 1cm", "wd 1cm"),
+    ("height 1cm", "ht 1cm"),
+    ("radius 4", "rd 4"),
+    ("rad 4", "rd 4"),
+    ("padding 4", "pd 4"),
+    ("space 4", "sp 4"),
+    ("wd 10mm", "wd 1cm"),
+    ("solid", ""),
+  ] {
+    let (long_box, short_box) = (format!("box {long}"), format!("box {short}"));
+    assert_eq!(create_diagram(&long_box).nodes, create_diagram(&short_box).nodes, "{long}");
+
+    let (long_set, short_set) = (format!("set box {long} box"), format!("set box {short} box"));
+    assert_eq!(create_diagram(&long_set).nodes, create_diagram(&short_set).nodes, "set box {long}");
+  }
+}
+
+#[test]
+fn solid_overrides_configured_effect() {
+  let diagram = create_diagram("set box dashed box solid");
+  let Node::Closed(Attributes::Closed { effect, .. }, ..) = &diagram.nodes[0] else { panic!("Expected Closed") };
+  assert_eq!(Effect::Solid, *effect);
+}
+
+#[test]
+fn canvas_with_long_names() {
+  let diagram = create_diagram("canvas width 100 height 50");
+  assert_eq!(vec![Node::Canvas(Size::new(100., 50.))], diagram.nodes);
+}
+
+#[test]
+fn move_to_object() {
+  for (movement, edge, offset) in [
+    ("to a.s", "s", (0., 0.)),
+    ("to a.6:", "s", (0., 0.)),
+    ("to a.90", "e", (0., 0.)),
+    ("to a.s 10 down 20 right", "s", (20., 10.)),
+  ] {
+    let string = format!("box.a box move {movement} line 1cm right");
+    let diagram = create_diagram(&string);
+    assert_eq!(edge_of(&diagram, "a", edge) + Point::from(offset), find_points(&diagram.nodes)[0][0], "{movement}");
+  }
+}
+
+#[test]
+fn endings_without_displacement() {
+  let diagram = create_diagram("box.a move box.b -> at last box");
+  assert_eq!(find_closed(&diagram.nodes, "a"), find_closed(&diagram.nodes, "b"));
+  diagram.nodes.iter().for_each(|node| assert!(matches!(node, Node::Closed(..) | Node::Move(_))));
+
+  Renderer::render_to_canvas(&mut Canvas::new((100, 100), None), &diagram.nodes);
+}
+
+#[test]
+fn location_requires_object_after_at() {
+  assert!(DiagramParser::parse(Rule::picture, "box at").is_err());
+  assert!(DiagramParser::parse(Rule::picture, "box at last box").is_ok());
+}
+
+#[test]
+fn comment_on_last_line() {
+  assert_eq!(create_diagram("box").nodes, create_diagram("box # comment").nodes);
+}
+
+#[test]
 fn offset_from_rect() {
   let rect = Rect::from_xywh(40., 40., 40., 40.);
   let movements = vec![
@@ -176,7 +247,7 @@ fn offset_from_rect() {
     Displacement::new(1., Unit::Cm, Edge::from("s")),
   ];
   let result = Index::offset_from_rect(&rect, &Edge::from("nw"), &movements);
-  let expected = Rect { left: 118.0, top: 79.0, right: 158.0, bottom: 119.0 };
+  let expected = Rect { left: 115.59055, top: 77.79527, right: 155.59055, bottom: 117.79527 };
   assert_eq!(result, expected);
 }
 

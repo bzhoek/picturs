@@ -479,6 +479,7 @@ pub enum Unit {
   Pt,
   Pc,
   Cm,
+  Mm,
   In,
   #[default]
   Px,
@@ -489,6 +490,7 @@ impl From<&str> for Unit {
   fn from(item: &str) -> Self {
     match item {
       "cm" => Unit::Cm,
+      "mm" => Unit::Mm,
       "in" => Unit::In,
       "pc" => Unit::Pc,
       "pt" => Unit::Pt,
@@ -523,7 +525,8 @@ impl Length {
 
   pub fn pixels_for(length: f32, unit: Unit) -> f32 {
     match unit {
-      Unit::Cm => (length * 39.3701).trunc(),
+      Unit::Cm => length * PPI / 2.54,
+      Unit::Mm => length * PPI / 25.4,
       Unit::In => length * PPI,
       Unit::Pc => length * PPI / 6.,
       Unit::Pt => length * PPI / 72.,
@@ -533,9 +536,10 @@ impl Length {
 
   pub fn points(&self) -> f32 {
     match self.unit {
-      Unit::Cm => self.length / 28.3465,
-      Unit::In => self.length / 72.,
-      Unit::Pc => self.length / 12.,
+      Unit::Cm => self.length * 28.3465,
+      Unit::Mm => self.length * 2.83465,
+      Unit::In => self.length * 72.,
+      Unit::Pc => self.length * 12.,
       Unit::Px => self.length / 1.3333,
       _ => self.length * 1.,
     }

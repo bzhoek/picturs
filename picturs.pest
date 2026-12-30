@@ -7,7 +7,7 @@ canvas = { "canvas" ~ (width ~ height | sized) }
 sized = { number ~ "x" ~ number ~ unit? }
 
 statements = _{ comment | group | shape | font_config | unit_config | closed_config | line_config | continue_from | continuation | flow_to | move_to }
-comment = @{ ("#" | "//") ~ (!NEWLINE ~ ANY)* ~ NEWLINE }
+comment = @{ ("#" | "//") ~ (!NEWLINE ~ ANY)* }
 shape = _{ dot | arrow | line | sline | rectangle | file | circle | ellipse | cylinder | oval | text | path }
 
 // TODO check if top is the same as right-top
@@ -38,11 +38,12 @@ closed_attributes = { closed_attribute* }
 closed_attribute = _{ string | stroke | fill | width | height | padding | radius | space | location | endings | text_color | flow_cmd | same | thickness | effect }
 stroke = { ("stroke" | "color") ~ color }
 fill = { "fill" ~ id }
-width = { ("wd" | "wid" | "width") ~ size_ }
+// the first match wins, so a name must come before its own prefix
+width = { ("width" | "wid" | "wd") ~ size_ }
 height = { ("ht" | "height") ~ size_ }
 padding = { ("pd" | "padding") ~ size_ }
-radius = { ("rd" | "rad" | "radius") ~ size_ }
-space = { ("sp" | "space" ) ~ size_ }
+radius = { ("radius" | "rad" | "rd") ~ size_ }
+space = { ("space" | "sp") ~ size_ }
 text_color = { "text" ~ id }
 
 color = _{ ( id | rgb) }
@@ -88,7 +89,7 @@ number = @{ (ASCII_DIGIT+ ~ decimals?) | decimals }
 decimals = _{ "." ~ ASCII_DIGIT+ }
 unit = { "in" | "cm" | "mm" | "pt" | "pc" | "px" | "u" }
 
-location = { edge_point? ~ (rel_movement+ | "at") ~ (last_object | from_object)? }
+location = { edge_point? ~ (rel_movement+ ~ (last_object | from_object)? | "at" ~ (last_object | from_object)) }
 rel_movement = { offset ~ direction }
 offset = { size_ }
 direction = { "up" | "down" | "left" | "right" }

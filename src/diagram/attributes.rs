@@ -171,6 +171,7 @@ impl<'a> ClosedAttributes<'a> {
         Rule::height => attrs.height = Conversion::length_from_(pair, &config.unit, shape.height).pixels().into(),
         Rule::width => attrs.width = Conversion::length_from_(pair, &config.unit, shape.width).pixels().into(),
         Rule::padding => attrs.padding = Conversion::length_from(pair, &config.unit).pixels(),
+        Rule::space => attrs.space = Conversion::length_from(pair, &config.unit).pixels(),
         Rule::location => attrs.location = Some(Conversion::location_from(pair, &config.unit)),
         Rule::stroke => attrs.stroke = Conversion::color_from(pair).unwrap_or(attrs.stroke),
         Rule::fill => attrs.fill = Conversion::color_from(pair).unwrap_or(attrs.fill),
@@ -265,7 +266,7 @@ mod tests {
     let attrs = attrs_from(string, None);
     assert_eq!(Some("ui13"), attrs.id);
     assert_eq!(Endings { start: Ending::Arrow, end: Ending::Arrow }, attrs.endings);
-    assert_eq!(78., attrs.length);
+    assert_eq!(75.59055, attrs.length);
     assert_eq!(Some(ObjectEdge { id: "id1".into(), edge: Edge { direction: Vertical, x: 0.0, y: -0.5 } }), attrs.source);
     assert_eq!(Some(ObjectEdge { id: "id2".into(), edge: Edge { direction: Vertical, x: 0.0, y: 0.5 } }), attrs.target);
     assert_eq!(true, attrs.same);
