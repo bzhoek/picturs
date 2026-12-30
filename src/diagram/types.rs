@@ -5,7 +5,8 @@ use std::fmt::Display;
 use std::ops::{Add, Mul};
 
 use crate::diagram::attributes::{Attributes, EdgeMovement};
-use skia_safe::{scalar, Color, Font, FontMgr, FontStyle, Point, Rect, Size, Vector};
+use crate::fonts::default_font;
+use skia_safe::{scalar, Color, Font, Point, Rect, Size, Vector};
 
 use crate::diagram::parser::TEXT_PADDING;
 use crate::diagram::types::EdgeDirection::{Horizontal, Vertical};
@@ -24,24 +25,6 @@ impl Display for R {
     write!(f, "({:>6.1},{:>6.1})-({:>6.1},{:>6.1})", self.0.left, self.0.top, self.0.right, self.0.bottom)
   }
 }
-#[derive(Debug, PartialEq)]
-pub struct CommonAttributes<'a> {
-  pub(crate) id: Option<&'a str>,
-  pub used: Rect,
-  pub(crate) stroke: Color,
-  pub(crate) thickness: f32,
-}
-
-impl<'a> CommonAttributes<'a> {
-  pub(crate) fn new(id: Option<&'a str>, used: Rect, stroke: Color, thickness: f32) -> Self {
-    Self {
-      id,
-      used,
-      stroke,
-      thickness,
-    }
-  }
-}
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, PartialEq)]
@@ -49,8 +32,7 @@ pub enum Node<'a> {
   Canvas(Size),
   Grid,
   Group(Attributes<'a>, Used, Vec<Node<'a>>),
-  Primitive(CommonAttributes<'a>, Shape),
-  Closed(usize, Attributes<'a>, Used, Option<Paragraph>, Shape),
+  Closed(Attributes<'a>, Used, Option<Paragraph>, Shape),
   Open(Attributes<'a>, Rect, Shape),
   Font(Font),
   Move(Rect),
@@ -213,8 +195,6 @@ impl Default for Config {
 
 impl Config {
   pub fn new(flow: Continuation) -> Self {
-    let typeface = FontMgr::default().match_family_style("Helvetica", FontStyle::default()).unwrap();
-    let font = Font::from_typeface(typeface, 17.0);
     Self {
       group: ShapeConfig::stroke(Color::TRANSPARENT),
       continuation: flow,
@@ -236,7 +216,7 @@ impl Config {
         stroke: Color::BLUE,
         effect: Effect::default(),
       },
-      font,
+      font: default_font(),
     }
   }
 

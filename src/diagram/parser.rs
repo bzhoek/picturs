@@ -1,7 +1,7 @@
 use log::{debug, warn};
 use pest::iterators::{Pair, Pairs};
 use pest_derive::Parser;
-use skia_safe::{Color, ISize, Point, Rect, Size, Vector};
+use skia_safe::{Color, ISize, Point, Rect, Size};
 use std::ops::Add;
 use std::path::Path;
 
@@ -11,8 +11,8 @@ use crate::diagram::conversion::Conversion;
 use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, CommonAttributes, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Movement, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, BLOCK_PADDING, HEIGHT};
-use crate::skia::Canvas;
+use crate::diagram::types::{Caption, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Movement, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, BLOCK_PADDING, HEIGHT};
+use crate::skia::{Canvas, Effect};
 
 #[cfg(test)]
 mod tests;
@@ -73,34 +73,6 @@ impl<'i> Diagram<'i> {
     (ast, bounds)
   }
 
-  fn shift_nodes(nodes: &mut Vec<Node>, offset: impl Into<Vector>, index: &mut Index) {
-    let offset: Point = offset.into();
-    for node in nodes {
-      match node {
-        Node::Group(_, ref mut used, ref mut nodes) => {
-          used.offset(offset);
-          Self::shift_nodes(nodes, offset, index);
-        }
-        Node::Primitive(ref mut attrs, _) => {
-          attrs.used.offset(offset);
-        }
-        Node::Closed(idx,_, ref mut used, _, _) => {
-          used.offset(offset);
-          index.offset(*idx, offset);
-        }
-        Node::Open(_, ref mut used, _) => {
-          used.offset(offset);
-        }
-        Node::Move(ref mut used) => {
-          used.offset(offset);
-        }
-        Node::Canvas(_) => {}
-        Node::Font(_) => {}
-        Node::Grid => {}
-      }
-    }
-  }
-
   fn node_from<'a>(pair: Pair<'a, Rule>, config: &mut Config, index: &mut Index<'a>, cursor: &mut Point) -> Option<(Rect, Node<'a>)> {
     let result = match pair.as_rule() {
       Rule::grid => Some((Rect::new_empty(), Node::Grid)),
@@ -149,6 +121,7 @@ impl<'i> Diagram<'i> {
         None
       }
       Rule::comment => None,
+      Rule::identified | Rule::closed_attributes => None,
       Rule::EOI => None,
       _ => {
         warn!("Ignored {:?}", pair);
@@ -189,35 +162,40 @@ impl<'i> Diagram<'i> {
       let mut inset = Point::new(used.left, used.bottom);
       inset.offset((*padding, *padding));
 
-      let original = inset;
-
-      let (mut nodes, bounds) = {
-        let mut config = config.clone();
-        Conversion::continuation_in(pair).into_iter().for_each(|continuation| {
-          config.continuation = continuation;
-        });
-        Self::nodes_from(pair.clone().into_inner(), vec![], &inset, config, index)
+      let mut group_config = config.clone();
+      if let Some(continuation) = Conversion::continuation_in(pair) {
+        group_config.continuation = continuation;
+      }
+      let layout = |inset: &Point, index: &mut Index<'a>| {
+        Self::nodes_from(pair.clone().into_inner(), vec![], inset, group_config.clone(), index)
       };
 
-      let moved = original - Point::new(bounds.left, bounds.top);
-      used = bounds.with_outset((*padding, *padding));
+      // The position depends on the size, so measure on a copy of the index first.
+      // Shifting afterwards would detach children from the shapes outside that they refer to.
+      let (_, bounds) = layout(&inset, &mut index.clone());
+      let measured = Self::group_rect(&bounds, title, *padding, config);
+      let mut positioned = measured.with_offset(inset - Point::new(bounds.left, bounds.top));
+      Self::adjust_topleft(&config.continuation, &mut positioned);
+      inset.offset(Point::new(positioned.left, positioned.top) - Point::new(measured.left, measured.top));
 
-      if let Some(title) = title {
-        let text_inset = bounds.with_inset((TEXT_PADDING, TEXT_PADDING));
-        let (_widths, down) = config.measure_strings(title, text_inset.width());
-        used.bottom = bounds.bottom + down + TEXT_PADDING;
-      }
+      let (nodes, bounds) = layout(&inset, index);
+      let used = Self::group_rect(&bounds, title, *padding, config);
 
-      let mut shifted = used.with_offset(moved);
-      Self::adjust_topleft(&config.continuation, &mut shifted);
-      let offset = Point::new(shifted.left, shifted.top) - Point::new(used.left, used.top);
-      Self::shift_nodes(&mut nodes, offset, index);
+      index.add(ShapeName::Group, attrs.clone(), used);
 
-      index.add(ShapeName::Group, attrs.clone(), shifted);
-
-      return Some((shifted, Node::Group(attrs, shifted, nodes)));
+      return Some((used, Node::Group(attrs, used, nodes)));
     }
     None
+  }
+
+  fn group_rect(bounds: &Rect, title: &Option<String>, padding: f32, config: &Config) -> Rect {
+    let mut rect = bounds.with_outset((padding, padding));
+    if let Some(title) = title {
+      let text_inset = bounds.with_inset((TEXT_PADDING, TEXT_PADDING));
+      let (_widths, down) = config.measure_strings(title, text_inset.width());
+      rect.bottom = bounds.bottom + down + TEXT_PADDING;
+    }
+    rect
   }
 
   fn circle_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
@@ -239,8 +217,7 @@ impl<'i> Diagram<'i> {
       Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
       index.add(ShapeName::Circle, attrs.clone(), used);
-
-      let circle = Node::Closed(0, attrs, used, paragraph, Shape::Circle);
+      let circle = Node::Closed(attrs, used, paragraph, Shape::Circle);
       return Some((used, circle));
     }
     None
@@ -268,7 +245,7 @@ impl<'i> Diagram<'i> {
 
       index.insert_shape(ShapeName::Cylinder, *id, used);
 
-      let cylinder = Node::Closed(0, attrs, used, paragraph, Shape::Cylinder);
+      let cylinder = Node::Closed(attrs, used, paragraph, Shape::Cylinder);
       return Some((used, cylinder));
     }
     None
@@ -295,7 +272,7 @@ impl<'i> Diagram<'i> {
       index.position_rect(location, &mut used);
       index.insert_shape(ShapeName::Ellipse, *id, used);
 
-      let ellipse = Node::Closed(0, attrs, used, paragraph, Shape::Ellipse);
+      let ellipse = Node::Closed(attrs, used, paragraph, Shape::Ellipse);
       return Some((used, ellipse));
     }
     None
@@ -323,7 +300,7 @@ impl<'i> Diagram<'i> {
 
       index.insert_shape(ShapeName::File, *id, used);
 
-      let file = Node::Closed(0, attrs, used, paragraph, Shape::File);
+      let file = Node::Closed(attrs, used, paragraph, Shape::File);
       return Some((used, file));
     }
     None
@@ -350,7 +327,7 @@ impl<'i> Diagram<'i> {
       index.position_rect(location, &mut used);
       index.insert_shape(ShapeName::Oval, *id, used);
 
-      let oval = Node::Closed(0, attrs, used, paragraph, Shape::Oval);
+      let oval = Node::Closed(attrs, used, paragraph, Shape::Oval);
       return Some((used, oval));
     }
     None
@@ -388,11 +365,11 @@ impl<'i> Diagram<'i> {
       index.position_rect(location, &mut inner);
 
       let outer = Self::adjust_rect(&inner, config.continuation.direction, *space);
-      let idx = index.add(ShapeName::Box, attrs.clone(), outer);
+      index.add(ShapeName::Box,attrs.clone(), outer);
 
       // TODO explain the outer bounds concept with regards to the continuation cursor
       let bounds = Self::adjust_rect(&outer, config.continuation.direction, *padding);
-      let rectangle = Node::Closed(idx, attrs, inner, paragraph, Shape::Rectangle);
+      let rectangle = Node::Closed(attrs, inner, paragraph, Shape::Rectangle);
       return Some((bounds, rectangle));
     }
     None
@@ -613,11 +590,28 @@ impl<'i> Diagram<'i> {
     Self::adjust_topleft(&config.continuation, &mut used);
     index.position_rect(&location, &mut used);
 
-    index.insert_shape(ShapeName::Text, id, used);
+    index.insert_shape(ShapeName::Text,id, used);
 
-    let common = CommonAttributes::new(id, used, Color::BLACK, 1.);
-    let shape = Shape::Text(paragraph, location);
-    let text = Node::Primitive(common, shape);
+    let shape = Shape::Text(paragraph, location.clone());
+    let attrs = Attributes::Closed {
+      id,
+      index: 0,
+      same: false,
+      width: Some(used.width()),
+      height: Some(used.height()),
+      padding: 0.,
+      radius: 0.,
+      space: 0.,
+      title: None,
+      location,
+      endings: None,
+      stroke: Color::BLACK,
+      fill: Color::TRANSPARENT,
+      text: Color::BLACK,
+      thickness: 1.,
+      effect: Effect::Solid,
+    };
+    let text = Node::Closed(attrs, used, None, shape);
     Some((used, text))
   }
 
@@ -711,7 +705,6 @@ impl<'i> Diagram<'i> {
         }
       }
     });
-
   }
 
   fn displace_from_start(start: Point, movement: &Option<Displacement>, flow: &Continuation, default: f32) -> Point {
@@ -769,9 +762,6 @@ impl<'i> Diagram<'i> {
   fn find_nodes<'a>(nodes: &'a [Node], node_id: &str) -> Option<&'a Node<'a>> {
     nodes.iter().find(|node| {
       match node {
-        Node::Primitive(common, ..) => {
-          common.id == Some(node_id)
-        }
         Node::Group(Attributes::Closed { id, .. }, _, nodes) => {
           if let Some(id) = id {
             if id == &node_id {
@@ -783,33 +773,6 @@ impl<'i> Diagram<'i> {
         _ => false,
       }
     })
-  }
-
-  pub fn node_mut(&mut self, id: &str, movements: Vec<Displacement>) {
-    if let Node::Primitive(ref mut rect, _) = Diagram::find_nodes_mut(&mut self.nodes, id).unwrap() {
-      for movement in movements.iter() {
-        rect.used.offset(movement.offset());
-      }
-    }
-  }
-
-  fn find_nodes_mut<'a: 'i>(nodes: &'i mut [Node<'a>], node_id: &str) -> Option<&'i mut Node<'a>> {
-    for node in nodes.iter_mut() {
-      match node {
-        Node::Primitive(common, _) => {
-          if common.id == Some(node_id) {
-            return Some(node);
-          }
-        }
-        Node::Group(_, _, nodes) => {
-          if let Some(node) = Self::find_nodes_mut(nodes, node_id) {
-            return Some(node);
-          }
-        }
-        _ => {}
-      }
-    }
-    None
   }
 
   pub fn render_to_file(&mut self, filepath: &str) {

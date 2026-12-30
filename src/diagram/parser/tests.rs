@@ -2,11 +2,12 @@ use std::ops::Mul;
 
 use skia_safe::{Point, Rect, Vector};
 
+use crate::diagram::attributes::Attributes;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::create_diagram;
 use crate::diagram::index::Index;
 use crate::diagram::parser::{Diagram, Rule};
-use crate::diagram::types::{Config, Displacement, Edge, Node, Unit};
+use crate::diagram::types::{Config, Displacement, Edge, Node, Shape, Unit};
 
 // static TQBF: &str = "the quick brown fox jumps over the lazy dog";
 
@@ -27,12 +28,12 @@ fn should_copy_same_attributes_from_line() {
 
 #[test]
 fn should_parse_font() {
-  let string = r#"set font "Menlo" 15pt"#;
+  let string = r#"set font "Liberation Mono" 15pt"#;
   let diagram = create_diagram(string);
   let node = diagram.nodes.first().unwrap();
   match node {
     Node::Font(font) => {
-      assert_eq!("Menlo", font.typeface().family_name());
+      assert_eq!("Liberation Mono",font.typeface().family_name());
       assert_eq!(15., font.size());
     }
     _ => panic!("Expected Font")
@@ -53,6 +54,118 @@ fn parse_multiple_directions() {
   let offset = Vector::new(-1., 0.);
   let result = offset.mul(3.);
   assert_eq!(result, Point::new(-3., 0.));
+}
+
+#[test]
+fn line_starts_at_closed_shape_in_shifted_group() {
+  for shape in ["box", "circle", "cylinder", "ellipse", "file", "oval", "text"] {
+    let string = format!(r#"
+      box "First"
+      group {{
+        down
+        {shape}.target "Target"
+        box "Last"
+      }}
+      line from target.s 1cm down
+      "#);
+    let diagram = create_diagram(&string);
+
+    let points = find_points(&diagram.nodes);
+    assert_eq!(edge_of(&diagram, "target", "s"), points[0][0], "{shape}");
+  }
+}
+
+fn find_closed<'a>(nodes: &'a [Node], name: &str) -> Option<&'a Rect> {
+  nodes.iter().find_map(|node| match node {
+    Node::Closed(Attributes::Closed { id, .. }, used, ..) if *id == Some(name) => Some(used),
+    Node::Group(Attributes::Closed { id, .. }, used, _) if *id == Some(name) => Some(used),
+    Node::Group(_, _, children) => find_closed(children, name),
+    _ => None
+  })
+}
+
+fn find_points<'a>(nodes: &'a [Node]) -> Vec<&'a Vec<Point>> {
+  nodes.iter().flat_map(|node| match node {
+    Node::Open(_, _, Shape::Line(points, ..) | Shape::Arrow(points, ..) | Shape::Sline(points, ..)) => vec![points],
+    Node::Group(_, _, children) => find_points(children),
+    _ => vec![]
+  }).collect()
+}
+
+fn edge_of(diagram: &Diagram, name: &str, edge: &str) -> Point {
+  Edge::from(edge).edge_point(find_closed(&diagram.nodes, name).unwrap())
+}
+
+#[test]
+fn arrow_connects_boxes_in_shifted_group() {
+  let diagram = create_diagram(r#"
+    box "First"
+    group {
+      down
+      box.top "Top"
+      arrow
+      box.bottom "Bottom"
+    }
+    "#);
+
+  let points = find_points(&diagram.nodes);
+  assert_eq!(edge_of(&diagram, "top", "s"), points[0][0]);
+  assert_eq!(edge_of(&diagram, "bottom", "n"), points[0][1]);
+}
+
+#[test]
+fn line_starts_at_nested_group() {
+  let diagram = create_diagram(r#"
+    box "First"
+    group {
+      down
+      box "Top"
+      group.inner {
+        down
+        box "One"
+        box "Two"
+      }
+    }
+    line from inner.s 1cm down
+    "#);
+
+  let points = find_points(&diagram.nodes);
+  assert_eq!(edge_of(&diagram, "inner", "s"), points[0][0]);
+}
+
+#[test]
+fn line_in_group_stays_attached_to_shape_outside() {
+  let diagram = create_diagram(r#"
+    box.outside "Outside"
+    move
+    group {
+      down
+      box "Top"
+      box.inside "Inside"
+      line from outside.s end inside.w
+    }
+    "#);
+
+  let points = find_points(&diagram.nodes);
+  assert_eq!(edge_of(&diagram, "outside", "s"), points[0][0]);
+  assert_eq!(edge_of(&diagram, "inside", "w"), points[0][1]);
+}
+
+#[test]
+fn line_starts_at_dot_in_shifted_group() {
+  let diagram = create_diagram(r#"
+    box "First"
+    group {
+      down
+      box.top "Top"
+      dot.mark at top.s
+      box "Bottom"
+    }
+    line from mark.c 1cm right
+    "#);
+
+  let points = find_points(&diagram.nodes);
+  assert_eq!(edge_of(&diagram, "top", "s"), points[0][0]);
 }
 
 #[test]

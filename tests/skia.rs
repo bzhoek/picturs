@@ -1,9 +1,10 @@
 #[cfg(test)]
 mod tests {
-  use skia_safe::{Color, Font, FontMgr, FontStyle, PaintStyle, Point, Rect};
+  use skia_safe::{Color, PaintStyle, Point, Rect};
 
   use picturs::assert_canvas;
   use picturs::diagram::types::{Config, Edge};
+  use picturs::fonts::default_font;
   use picturs::skia::Effect::Solid;
   use picturs::test::test_canvas;
 
@@ -11,24 +12,22 @@ mod tests {
 
   #[test]
   fn typeface() {
-    let typeface = FontMgr::default().match_family_style("Helvetica", FontStyle::default()).unwrap();
-    let font = Font::from_typeface(typeface, 17.0);
-    let (height, _metrics) = font.metrics();
-    assert_eq!(height, 17.)
+    let (height, _metrics) = default_font().metrics();
+    assert!((height - 19.55).abs() < 0.01, "{height}");
   }
 
   #[test]
   fn measure_str() {
     let config = Config::default();
     let bounds = config.measure_string(TQBF);
-    assert_eq!(Rect::new(0., -13.1, 330.7, 3.9), bounds);
+    assert_eq!(Rect::new(0., -15.4, 330.7, 3.6), bounds);
   }
 
   #[test]
   fn measure_whitespace_str() {
     let config = Config::default();
     let bounds = config.measure_string(" TQBF ");
-    assert_eq!(Rect::new(0., -13.1, 54.8, 3.9), bounds);
+    assert_eq!(Rect::new(0., -15.4, 54.8, 3.6), bounds);
   }
 
   #[test]
@@ -41,7 +40,7 @@ mod tests {
     let center = rect.center();
     let topleft = center + offset;
 
-    assert_eq!(Point::from((28.95, 41.5)), topleft);
+    assert_eq!(Point::from((28.95, 40.5)), topleft);
   }
 
   #[test]
@@ -57,8 +56,8 @@ mod tests {
     let (widths, height) = canvas.draw_paragraph(TQBF, (40, 40), 320.);
     assert_canvas!(canvas);
 
-    assert_eq!(widths, vec!(299.0, 33.0));
-    assert_eq!(height, 34.);
+    assert_eq!(widths, vec!(304.0, 34.0));
+    assert!((height - 39.1).abs() < 0.01, "{height}");
   }
 
   #[test]

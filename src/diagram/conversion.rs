@@ -3,12 +3,13 @@
 use log::{debug, warn};
 use pest::iterators::{Pair, Pairs};
 use pest::Parser;
-use skia_safe::{Color, Font, FontMgr, FontStyle, Size};
+use skia_safe::{Color, Font, Size};
 
 use crate::diagram::index::ShapeName;
 use crate::diagram::parser::{DiagramParser, Rule};
 use crate::diagram::rules::Rules;
 use crate::diagram::types::{Caption, Config, Displacement, Edge, EdgeDirection, Ending, Endings, Continuation, Length, Movement, ObjectEdge, Unit};
+use crate::fonts;
 use crate::skia::Effect;
 
 #[cfg(test)]
@@ -151,8 +152,8 @@ impl Conversion {
   }
 
   pub(crate) fn font_from(pair: Pair<Rule>, unit: &Unit) -> Font {
-    let mut family = "Helvetica".to_owned();
-    let mut size = 17.;
+    let mut family = fonts::SANS.to_owned();
+    let mut size = fonts::DEFAULT_SIZE;
 
     let pairs = pair.into_inner();
     pairs.for_each(|pair| match pair.as_rule() {
@@ -166,8 +167,7 @@ impl Conversion {
       _ => warn!("Unexpected rule for font {:?}", pair.as_rule())
     });
 
-    let typeface = FontMgr::default().match_family_style(family, FontStyle::default()).unwrap();
-    Font::from_typeface(typeface, size)
+    fonts::font(&family, size)
   }
 
   pub(crate) fn caption_from(pair: Pair<Rule>, config: &Config) -> Caption {
@@ -227,7 +227,7 @@ impl Conversion {
       .find(|pair| pair.as_rule() == Rule::object_edge)
       .map(Self::object_edge_from)
       .unwrap();
-    Movement::ObjectStart { object }
+    Movement::ObjectEnd { object }
   }
 
   pub(crate) fn length_in(pair: &Pair<Rule>, rule: Rule, unit: &Unit) -> Option<Length> {

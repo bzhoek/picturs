@@ -1,0 +1,70 @@
+use log::warn;
+use skia_safe::font::Edging;
+use skia_safe::textlayout::{FontCollection, TypefaceFontProvider};
+use skia_safe::{Font, FontHinting, FontMgr, FontStyle, Typeface};
+
+pub const SANS: &str = "Liberation Sans";
+pub const MONO: &str = "Liberation Mono";
+pub const DEFAULT_SIZE: f32 = 17.;
+
+static BUNDLED: [(&str, &[u8]); 2] = [
+  (SANS, include_bytes!("../fonts/LiberationSans-Regular.ttf")),
+  (MONO, include_bytes!("../fonts/LiberationMono-Regular.ttf")),
+];
+
+pub fn default_font() -> Font {
+  font(SANS, DEFAULT_SIZE)
+}
+
+pub fn font(family: &str, size: f32) -> Font {
+  let mut font = Font::from_typeface(typeface(family), size);
+  // Rounded advances differ per platform, and would change the layout.
+  // Slight hinting is what paragraphs use, so captions get the same weight.
+  font.set_hinting(FontHinting::Slight);
+  font.set_subpixel(true);
+  font.set_linear_metrics(true);
+  font.set_edging(Edging::AntiAlias);
+  font
+}
+
+pub fn collection() -> FontCollection {
+  let mut provider = TypefaceFontProvider::new();
+  for (family, bytes) in BUNDLED {
+    provider.register_typeface(load(bytes), Some(family));
+  }
+
+  let mut collection = FontCollection::new();
+  collection.set_asset_font_manager(Some(provider.into()));
+  collection.set_default_font_manager(FontMgr::new(), None);
+  collection
+}
+
+fn typeface(family: &str) -> Typeface {
+  bundled(family)
+    .or_else(|| FontMgr::new().match_family_style(family, FontStyle::default()))
+    .unwrap_or_else(|| {
+      warn!("Font {:?} not found, using {:?}", family, SANS);
+      bundled(SANS).expect("bundled font")
+    })
+}
+
+fn bundled(family: &str) -> Option<Typeface> {
+  BUNDLED.iter()
+    .find(|(name, _)| name.eq_ignore_ascii_case(family))
+    .map(|(_, bytes)| load(bytes))
+}
+
+fn load(bytes: &[u8]) -> Typeface {
+  FontMgr::new().new_from_data(bytes, None).expect("valid bundled font")
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn uses_bundled_font() {
+    assert_eq!(SANS, default_font().typeface().family_name());
+    assert_eq!(MONO, font(MONO, 12.).typeface().family_name());
+  }
+}

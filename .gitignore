@@ -1,2 +1,4 @@
 /target
-/tests/**/*.png
+/tests/train.png
+/tests/snapshots/*-last.png
+/tests/snapshots/*-diff.png

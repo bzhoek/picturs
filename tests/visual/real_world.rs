@@ -65,6 +65,7 @@ mod real_world {
   }
 
   #[test]
+  #[cfg_attr(not(target_os = "macos"), ignore = "Japanese comes from system fonts")]
   fn timeline() {
     // TODO: edge.190 en edge.n is duidelijker dan .190 en .n
     let string = r#"
@@ -294,7 +295,7 @@ mod real_world {
       move
       box.alexa "Alexa"
     }
-    line from hap.e to hapf.w "fork"
+    line from hap.e to hapf.n "fork"
     "#;
     assert_diagram!(string, None);
   }
