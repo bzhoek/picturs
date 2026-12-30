@@ -1,7 +1,7 @@
 use std::ops::Add;
 
 use log::error;
-use skia_safe::{Point, Rect, Vector};
+use skia_safe::{Point, Rect};
 
 use crate::diagram::attributes::{Attributes, OpenAttributes};
 use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge};
@@ -43,7 +43,7 @@ impl From<&str> for ShapeName {
   }
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Index<'i> {
   shapes: Vec<(ShapeName, Option<String>, Rect)>,
   open: Vec<(ShapeName, Attributes<'i>)>,
@@ -51,13 +51,9 @@ pub struct Index<'i> {
 }
 
 impl<'a> Index<'a> {
-  pub fn add(&mut self, name: ShapeName, attrs: Attributes<'a>, rect: Rect) -> usize {
+  pub fn add(&mut self, name: ShapeName, attrs: Attributes<'a>, rect: Rect) {
     let id = self.insert_type(&name, attrs);
-    self.insert_shape(name, id, rect)
-  }
-
-  pub fn offset(&mut self, index: usize, offset: impl Into<Vector>) {
-    self.shapes[index].2.offset(offset.into());
+    self.insert_shape(name, id, rect);
   }
 
   fn insert_type(&mut self, name: &ShapeName, attrs: Attributes<'a>) -> Option<&'a str> {
@@ -73,10 +69,9 @@ impl<'a> Index<'a> {
     }
   }
 
-  pub fn insert_shape(&mut self, name: ShapeName, id: Option<&str>, rect: Rect) -> usize {
+  pub fn insert_shape(&mut self, name: ShapeName, id: Option<&str>, rect: Rect) {
     let id = id.map(|s| s.to_owned());
     self.shapes.push((name, id, rect));
-    self.shapes.len() - 1
   }
 
   pub(crate) fn last_open(&self, shape: ShapeName) -> Option<&(ShapeName, Attributes<'_>)> {

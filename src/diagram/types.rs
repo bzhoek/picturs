@@ -32,7 +32,7 @@ pub enum Node<'a> {
   Canvas(Size),
   Grid,
   Group(Attributes<'a>, Used, Vec<Node<'a>>),
-  Closed(usize, Attributes<'a>, Used, Option<Paragraph>, Shape),
+  Closed(Attributes<'a>, Used, Option<Paragraph>, Shape),
   Open(Attributes<'a>, Rect, Shape),
   Font(Font),
   Move(Rect),

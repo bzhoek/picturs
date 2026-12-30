@@ -63,7 +63,7 @@ Typos, unknown colours, unknown ids and a missing `-o` all panic. `box 1cm right
   - Done when the 4 text tests differ by no more than the font drift.
 - [ ] **2. Make tests reliable.** Bundle a font, compare images in Rust with a small tolerance instead of calling `compare`, and assert coordinates for layout. Commit the reference PNGs.
   - Done when the suite passes, a deliberate layout change fails it, and README images show on GitHub.
-- [ ] **3. Fix group shifting.** Shift points of open shapes, store real indices for all shapes, and shift the index entries of nested groups. Write failing tests first.
+- [x] **3. Fix group shifting.** Lay out each group twice, first to measure and then in its final position, instead of shifting nodes and index entries. Write failing tests first.
   - Done when lines and arrows connect correctly in the example above and in a nested group.
 - [ ] **4. Fix the grammar.** Put the longest alternatives first. Support `mm`, `solid`, `move to` and `box -> at last box`.
   - Done when every input in the table above has a passing test.

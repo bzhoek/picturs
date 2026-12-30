@@ -70,15 +70,102 @@ fn line_starts_at_closed_shape_in_shifted_group() {
       "#);
     let diagram = create_diagram(&string);
 
-    let Node::Group(_, _, children) = &diagram.nodes[1] else { panic!("Expected Group") };
-    let used = children.iter().find_map(|node| match node {
-      Node::Closed(_, Attributes::Closed { id: Some("target"), .. }, used, ..) => Some(used),
-      _ => None
-    }).unwrap();
-    let Node::Open(_, _, Shape::Line(points, ..)) = &diagram.nodes[2] else { panic!("Expected Line") };
-
-    assert_eq!(Edge::from("s").edge_point(used), points[0], "{shape}");
+    let points = find_points(&diagram.nodes);
+    assert_eq!(edge_of(&diagram, "target", "s"), points[0][0], "{shape}");
   }
+}
+
+fn find_closed<'a>(nodes: &'a [Node], name: &str) -> Option<&'a Rect> {
+  nodes.iter().find_map(|node| match node {
+    Node::Closed(Attributes::Closed { id, .. }, used, ..) if *id == Some(name) => Some(used),
+    Node::Group(Attributes::Closed { id, .. }, used, _) if *id == Some(name) => Some(used),
+    Node::Group(_, _, children) => find_closed(children, name),
+    _ => None
+  })
+}
+
+fn find_points<'a>(nodes: &'a [Node]) -> Vec<&'a Vec<Point>> {
+  nodes.iter().flat_map(|node| match node {
+    Node::Open(_, _, Shape::Line(points, ..) | Shape::Arrow(points, ..) | Shape::Sline(points, ..)) => vec![points],
+    Node::Group(_, _, children) => find_points(children),
+    _ => vec![]
+  }).collect()
+}
+
+fn edge_of(diagram: &Diagram, name: &str, edge: &str) -> Point {
+  Edge::from(edge).edge_point(find_closed(&diagram.nodes, name).unwrap())
+}
+
+#[test]
+fn arrow_connects_boxes_in_shifted_group() {
+  let diagram = create_diagram(r#"
+    box "First"
+    group {
+      down
+      box.top "Top"
+      arrow
+      box.bottom "Bottom"
+    }
+    "#);
+
+  let points = find_points(&diagram.nodes);
+  assert_eq!(edge_of(&diagram, "top", "s"), points[0][0]);
+  assert_eq!(edge_of(&diagram, "bottom", "n"), points[0][1]);
+}
+
+#[test]
+fn line_starts_at_nested_group() {
+  let diagram = create_diagram(r#"
+    box "First"
+    group {
+      down
+      box "Top"
+      group.inner {
+        down
+        box "One"
+        box "Two"
+      }
+    }
+    line from inner.s 1cm down
+    "#);
+
+  let points = find_points(&diagram.nodes);
+  assert_eq!(edge_of(&diagram, "inner", "s"), points[0][0]);
+}
+
+#[test]
+fn line_in_group_stays_attached_to_shape_outside() {
+  let diagram = create_diagram(r#"
+    box.outside "Outside"
+    move
+    group {
+      down
+      box "Top"
+      box.inside "Inside"
+      line from outside.s end inside.w
+    }
+    "#);
+
+  let points = find_points(&diagram.nodes);
+  assert_eq!(edge_of(&diagram, "outside", "s"), points[0][0]);
+  assert_eq!(edge_of(&diagram, "inside", "w"), points[0][1]);
+}
+
+#[test]
+fn line_starts_at_dot_in_shifted_group() {
+  let diagram = create_diagram(r#"
+    box "First"
+    group {
+      down
+      box.top "Top"
+      dot.mark at top.s
+      box "Bottom"
+    }
+    line from mark.c 1cm right
+    "#);
+
+  let points = find_points(&diagram.nodes);
+  assert_eq!(edge_of(&diagram, "top", "s"), points[0][0]);
 }
 
 #[test]
