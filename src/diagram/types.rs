@@ -525,8 +525,8 @@ impl Length {
 
   pub fn pixels_for(length: f32, unit: Unit) -> f32 {
     match unit {
-      Unit::Cm => (length * 39.3701).trunc(),
-      Unit::Mm => Self::pixels_for(length / 10., Unit::Cm),
+      Unit::Cm => length * PPI / 2.54,
+      Unit::Mm => length * PPI / 25.4,
       Unit::In => length * PPI,
       Unit::Pc => length * PPI / 6.,
       Unit::Pt => length * PPI / 72.,

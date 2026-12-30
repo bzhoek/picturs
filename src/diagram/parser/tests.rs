@@ -247,7 +247,7 @@ fn offset_from_rect() {
     Displacement::new(1., Unit::Cm, Edge::from("s")),
   ];
   let result = Index::offset_from_rect(&rect, &Edge::from("nw"), &movements);
-  let expected = Rect { left: 118.0, top: 79.0, right: 158.0, bottom: 119.0 };
+  let expected = Rect { left: 115.59055, top: 77.79527, right: 155.59055, bottom: 117.79527 };
   assert_eq!(result, expected);
 }
 
