@@ -93,6 +93,13 @@ fn location_of_group() {
 }
 
 #[test]
+fn offset_of_first_shape_is_ignored() {
+  for shape in BOXED {
+    assert_eq!(ltrb(-35.5, 0.5, 36.5, 48.5), rect_of(&format!("down {shape}.a 10 right"), "a"), "{shape}");
+  }
+}
+
+#[test]
 fn factor_of_default_size() {
   for shape in BOXED {
     let rect = rect_of(&format!("{shape}.a wd 2u ht 3u"), "a");

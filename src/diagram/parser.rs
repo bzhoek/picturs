@@ -328,7 +328,7 @@ impl<'i> Diagram<'i> {
       let (paragraph, size) = Self::paragraph_sized(title.as_deref(), width, height, config, &config.oval);
       let mut used = Rect::from_point_and_size(*cursor, size);
 
-      Self::position_rect_on_edge(&config.continuation.start, location, &mut used);
+      Self::adjust_topleft(&config.continuation, &mut used);
       index.position_rect(location, &mut used);
       index.insert_shape(ShapeName::Oval, *id, used);
 
@@ -744,14 +744,6 @@ impl<'i> Diagram<'i> {
 
     let height = paragraph.as_ref().map(|paragraph| height.max(paragraph.height)).unwrap_or(height);
     (paragraph, Size::new(width, height))
-  }
-
-  fn position_rect_on_edge(start: &Edge, location: &Option<(Edge, Vec<Displacement>, ObjectEdge)>, used: &mut Rect) {
-    let start = match location {
-      Some((edge, _, _)) => edge,
-      None => start
-    };
-    start.offset(used);
   }
 
   fn adjust_topleft(continuation: &Continuation, used: &mut Rect) {
