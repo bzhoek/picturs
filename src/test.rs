@@ -123,8 +123,9 @@ fn write_diff(path: &str, size: ISize, different: &[IPoint]) {
   canvas.write_png(path);
 }
 
-/// Largest difference per color channel to still be considered equal
-const TOLERANCE: u8 = 64;
+/// Largest difference per color channel to still be considered equal.
+/// The references come from macOS, which draws text heavier than other platforms.
+const TOLERANCE: u8 = if cfg!(target_os = "macos") { 64 } else { 128 };
 
 struct Pixels {
   size: ISize,
