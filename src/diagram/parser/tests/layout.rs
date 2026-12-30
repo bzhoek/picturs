@@ -93,6 +93,16 @@ fn location_of_group() {
 }
 
 #[test]
+fn factor_of_default_size() {
+  for shape in BOXED {
+    let rect = rect_of(&format!("{shape}.a wd 2u ht 3u"), "a");
+    assert_eq!((144., 144.), (rect.width(), rect.height()), "{shape}");
+  }
+  let rect = rect_of("file.a wd 2u ht 3u", "a");
+  assert_eq!((96., 216.), (rect.width(), rect.height()));
+}
+
+#[test]
 fn number_without_unit_before_keyword() {
   for (string, equal) in [
     ("box.a box.b 10 up from a.n", "box.a box.b 10px up from a.n"),

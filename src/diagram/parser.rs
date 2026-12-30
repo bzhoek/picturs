@@ -284,7 +284,7 @@ impl<'i> Diagram<'i> {
   }
 
   fn file_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let closed = ClosedAttributes::from(pair, config, &config.rectangle);
+    let closed = ClosedAttributes::from(pair, config, &config.file);
     let mut attrs = Self::closed_attrs(closed);
     Self::copy_same_attributes(index, &mut attrs, ShapeName::File);
 
