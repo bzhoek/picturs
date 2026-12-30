@@ -144,7 +144,10 @@ fn text_size() {
 
 #[test]
 fn same_repeats_size() {
-  assert_eq!(ltrb(100.5, -29.5, 200.5, 30.5), rect_of("box wd 100 ht 60 box.b same", "b"));
+  for shape in ["box", "cylinder", "ellipse", "file", "oval"] {
+    let string = format!("{shape} wd 100 ht 60 {shape}.b same");
+    assert_eq!(ltrb(100.5, -29.5, 200.5, 30.5), rect_of(&string, "b"), "{string}");
+  }
   assert_eq!(ltrb(60.5, -29.5, 120.5, 30.5), rect_of("circle ht 60 circle.b same", "b"));
 }
 
