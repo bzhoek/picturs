@@ -1,0 +1,175 @@
+//! Expected coordinates are in pixels and follow from the cursor starting at (0.5, 0.5)
+//! and a default shape of 72 x 48.
+
+use skia_safe::{Point, Rect};
+
+use super::{find_closed, find_points};
+use crate::diagram::create_diagram;
+use crate::diagram::types::{Config, Edge, Node, Shape};
+
+const BOXED: [&str; 4] = ["box", "cylinder", "ellipse", "oval"];
+const CLOSED: [&str; 6] = ["box", "circle", "cylinder", "ellipse", "file", "oval"];
+
+fn ltrb(left: f32, top: f32, right: f32, bottom: f32) -> Rect {
+  Rect::new(left, top, right, bottom)
+}
+
+fn rect_of(string: &str, name: &str) -> Rect {
+  *find_closed(&create_diagram(string).nodes, name).unwrap_or_else(|| panic!("no {name} in {string}"))
+}
+
+fn points_of(string: &str) -> Vec<(f32, f32)> {
+  find_points(&create_diagram(string).nodes)[0].iter().map(|point| (point.x, point.y)).collect()
+}
+
+#[test]
+fn default_size() {
+  for shape in BOXED {
+    assert_eq!(ltrb(0.5, -23.5, 72.5, 24.5), rect_of(&format!("{shape}.a"), "a"), "{shape}");
+  }
+  assert_eq!(ltrb(0.5, -23.5, 48.5, 24.5), rect_of("circle.a", "a"));
+  assert_eq!(ltrb(0.5, -35.5, 48.5, 36.5), rect_of("file.a", "a"));
+}
+
+#[test]
+fn explicit_size() {
+  for shape in ["box", "cylinder", "ellipse", "file", "oval"] {
+    assert_eq!(ltrb(0.5, -29.5, 100.5, 30.5), rect_of(&format!("{shape}.a wd 100 ht 60"), "a"), "{shape}");
+  }
+  assert_eq!(ltrb(0.5, -29.5, 60.5, 30.5), rect_of("circle.a wd 100 ht 60", "a"), "height is the diameter");
+}
+
+#[test]
+fn next_shape_continues_at_edge() {
+  for (direction, first, second) in [
+    ("right", ltrb(0.5, -23.5, 72.5, 24.5), ltrb(72.5, -23.5, 144.5, 24.5)),
+    ("down", ltrb(-35.5, 0.5, 36.5, 48.5), ltrb(-35.5, 48.5, 36.5, 96.5)),
+    ("left", ltrb(0.5, 0.5, 72.5, 48.5), ltrb(0.5, 48.5, 72.5, 96.5)),
+    ("continue from down-left", ltrb(0.5, 0.5, 72.5, 48.5), ltrb(0.5, 48.5, 72.5, 96.5)),
+    ("top", ltrb(0.5, 0.5, 72.5, 48.5), ltrb(72.5, 0.5, 144.5, 48.5)),
+    ("continue from right-top", ltrb(0.5, 0.5, 72.5, 48.5), ltrb(72.5, 0.5, 144.5, 48.5)),
+  ] {
+    for shape in BOXED {
+      let string = format!("{direction} {shape}.a {shape}.b");
+      assert_eq!(first, rect_of(&string, "a"), "{string}");
+      assert_eq!(second, rect_of(&string, "b"), "{string}");
+    }
+  }
+}
+
+#[test]
+fn location_from_edge() {
+  for shape in CLOSED {
+    for (location, edge, point) in [
+      ("10 right from a.e", "w", (82.5, 0.5)),
+      ("10 down from a.s", "n", (36.5, 34.5)),
+      ("10 left from a.w", "e", (-9.5, 0.5)),
+      ("10px up from a.n","s", (36.5, -33.5)),
+      (".nw 10 right from a.ne", "nw", (82.5, -23.5)),
+      (".nw 10 right 20 down from a.ne", "nw", (82.5, -3.5)),
+      ("10 right last box","w", (82.5, 0.5)),
+      ("10 right", "w", (82.5, 0.5)),
+      (".c at last box", "c", (36.5, 0.5)),
+    ] {
+      let string = format!("box.a {shape}.b {location}");
+      let actual = Edge::from(edge).edge_point(&rect_of(&string, "b"));
+      assert_eq!(Point::from(point), actual, "{string}");
+    }
+  }
+}
+
+#[test]
+fn text_grows_height_from_center() {
+  let line = Config::default().font.metrics().0;
+  for shape in BOXED {
+    let rect = rect_of(&format!("{shape}.a wd 40 \"aaa bbb ccc ddd\""), "a");
+    assert_eq!((40., 4. * line), (rect.width(), rect.height()), "{shape}");
+    assert_eq!(0.5, rect.center_y(), "{shape}");
+  }
+  let rect = rect_of("circle.a wd 40 \"aaa bbb ccc ddd\"", "a");
+  assert_eq!((4. * line, 4. * line), (rect.width(), rect.height()));
+}
+
+#[test]
+fn text_size() {
+  let line = Config::default().font.metrics().0;
+  for (string, width, lines) in [("text.a \"a\"", 72., 1.), ("text.a \"aaa bbb ccc ddd\" wd 40", 40., 4.)] {
+    let rect = rect_of(string, "a");
+    assert_eq!((0.5, 0.5), (rect.left, rect.center_y()), "{string}");
+    assert_eq!((width, lines * line + 8.), (rect.width(), rect.height()), "{string}");
+  }
+}
+
+#[test]
+fn same_repeats_size() {
+  assert_eq!(ltrb(100.5, -29.5, 200.5, 30.5), rect_of("box wd 100 ht 60 box.b same", "b"));
+  assert_eq!(ltrb(60.5, -29.5, 120.5, 30.5), rect_of("circle ht 60 circle.b same", "b"));
+}
+
+#[test]
+fn space_shrinks_box_in_direction() {
+  let string = "box.a sp 8 box.b";
+  assert_eq!(ltrb(0.5, -23.5, 64.5, 24.5), rect_of(string, "a"));
+  assert_eq!(72.5, rect_of(string, "b").left);
+
+  let string = "down box.a sp 8 box.b";
+  assert_eq!(ltrb(-35.5, 0.5, 36.5, 40.5), rect_of(string, "a"));
+  assert_eq!(48.5, rect_of(string, "b").top);
+}
+
+#[test]
+fn padding_moves_next_box() {
+  let string = "box.a pd 8 box.b";
+  assert_eq!(ltrb(0.5, -27.5, 72.5, 28.5), rect_of(string, "a"));
+  assert_eq!(ltrb(80.5, -23.5, 152.5, 24.5), rect_of(string, "b"));
+}
+
+#[test]
+fn group_surrounds_children() {
+  assert_eq!(ltrb(0.5, -23.5, 144.5, 24.5), rect_of("group.g { box box }", "g"));
+  assert_eq!(ltrb(0.5, -47.5, 72.5, 48.5), rect_of("group.g { down box box }", "g"));
+
+  let string = "group.g pd 8 { box.a } box.b";
+  assert_eq!(ltrb(0.5, -31.5, 88.5, 32.5), rect_of(string, "g"));
+  assert_eq!(ltrb(8.5, -23.5, 80.5, 24.5), rect_of(string, "a"));
+  assert_eq!(ltrb(88.5, -23.5, 160.5, 24.5), rect_of(string, "b"));
+
+  let string = "box.a group.g 10 right from a.e { box.b }";
+  assert_eq!(ltrb(82.5, -23.5, 154.5, 24.5), rect_of(string, "g"));
+  assert_eq!(rect_of(string, "g"), rect_of(string, "b"));
+}
+
+#[test]
+fn open_shape_points() {
+  for (string, points) in [
+    ("line", vec![(0.5, 0.5), (72.5, 0.5)]),
+    ("down arrow", vec![(0.5, 0.5), (0.5, 72.5)]),
+    ("set line ln 10 line", vec![(0.5, 0.5), (10.5, 0.5)]),
+    ("line ln 20", vec![(0.5, 0.5), (20.5, 0.5)]),
+    ("box line 10 down", vec![(72.5, 0.5), (72.5, 10.5)]),
+    ("box.a line from a.s 10 left", vec![(36.5, 24.5), (26.5, 24.5)]),
+    ("box.a line from 1/4 a.s 10 down", vec![(18.5, 24.5), (18.5, 34.5)]),
+    ("box.a box.b 20 right from a.e line from a.e end b.w", vec![(72.5, 0.5), (92.5, 0.5)]),
+    ("box.a box.b 20 right from a.e sline from a.s end b.s", vec![(36.5, 24.5), (128.5, 24.5)]),
+    ("box.a box.b 10 down 100 right from a.e arrow from a.e end b.n route", vec![(72.5, 0.5), (172.5, 0.5), (172.5, 10.5)]),
+  ] {
+    assert_eq!(points, points_of(string), "{string}");
+  }
+}
+
+#[test]
+fn path_and_dot() {
+  let diagram = create_diagram("box.a path 10 right 20 down to a.s dot at a.n");
+  let [_, Node::Open(_, _, Shape::Path(points, _)), Node::Open(_, _, Shape::Dot(point, ..))] = &diagram.nodes[..] else {
+    panic!("Expected path and dot")
+  };
+  assert_eq!([(72.5, 0.5), (82.5, 0.5), (82.5, 20.5), (36.5, 24.5)].map(Point::from).to_vec(), *points);
+  assert_eq!(Point::new(36.5, -23.5), *point);
+}
+
+#[test]
+fn move_and_flow_leave_space() {
+  assert_eq!(120.5, rect_of("box move box.b", "b").left);
+  assert_eq!(82.5, rect_of("box flow 10 box.b", "b").left);
+  assert_eq!(58.5, rect_of("down box flow 10 box.b", "b").top);
+}

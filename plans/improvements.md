@@ -51,6 +51,14 @@ line from first.s 1cm down
 
 Typos, unknown colours, unknown ids and a missing `-o` all panic. `box 1cm right from nope.e` silently ignores the unknown id.
 
+### Bugs found while writing layout tests
+
+- `same` does nothing for `cylinder`, `ellipse`, `file` and `oval`.
+- A group ignores the edge of its location: `group 10 down from a.s { box }` overlaps `a`.
+- `file` takes its attribute defaults from `box`, so `ht 2u` is twice the height of a box.
+- `box 10 up from a.n` is a parse error, because `u` is read as the unit. `10px up` works.
+- As first shape, `oval 10 right` starts at a different edge than other shapes when flowing down.
+
 ### Duplication
 
 - `circle_from`, `cylinder_from`, `ellipse_from`, `file_from` and `oval_from` are near copies.
@@ -61,7 +69,7 @@ Typos, unknown colours, unknown ids and a missing `-o` all panic. `box 1cm right
 
 - [x] **1. Finish the current work.** Render `Shape::Text`. Remove the unused `common` and `open_attrs`. Commit together with the uncommitted changes.
   - Done when the 4 text tests differ by no more than the font drift.
-- [ ] **2. Make tests reliable.** Bundle a font, compare images in Rust with a small tolerance instead of calling `compare`, and assert coordinates for layout. Commit the reference PNGs.
+- [x] **2. Make tests reliable.** Bundle a font, compare images in Rust with a small tolerance instead of calling `compare`, and assert coordinates for layout. Commit the reference PNGs.
   - Done when the suite passes, a deliberate layout change fails it, and README images show on GitHub.
 - [x] **3. Fix group shifting.** Lay out each group twice, first to measure and then in its final position, instead of shifting nodes and index entries. Write failing tests first.
   - Done when lines and arrows connect correctly in the example above and in a nested group.
