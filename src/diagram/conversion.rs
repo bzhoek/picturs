@@ -59,7 +59,7 @@ impl Conversion {
       "pink" => Color::new(0xFFC2255C),
       "purple" => Color::new(0xFF9C36B5),
       "gray" | "grey" | "dgray" | "dgrey" => Color::new(0xFF343A40),
-      "lgray" => Color::LIGHT_GRAY,
+      "lgray" | "lgrey" => Color::LIGHT_GRAY,
       _ => return None
     }.into()
   }
@@ -81,32 +81,29 @@ impl Conversion {
       "orange" => Color::new(0xFFFFD8A8),
       "pink" => Color::new(0xFFFCC2D7),
       "purple" => Color::new(0xFFEEBEFA),
-      "gray" | "grey" | "lgray" => Color::new(0xFFE9ECEF),
+      "gray" | "grey" | "lgray" | "lgrey" => Color::new(0xFFE9ECEF),
       _ => return Self::color_named(name)
     }.into()
   }
 
   pub(crate) fn fill_from(pair: Pair<Rule>) -> Option<Color> {
-    Self::str_for(&pair, Rule::id).and_then(Self::fill_named)
+    Self::named_or_rgb(pair, Self::fill_named)
   }
 
   pub(crate) fn color_from(pair: Pair<Rule>) -> Option<Color> {
-    let mut pairs = pair.into_inner();
-    pairs.find_map(|pair| {
-      match pair.as_rule() {
-        Rule::id => return Self::color_named(pair.as_str()),
-        Rule::rgb => {
-          let str = pair.as_str();
-          let hex = &str[1..];
-          let hex = u32::from_str_radix(hex, 16).unwrap();
-          let r = (hex >> 16) as u8;
-          let g = (hex >> 8) as u8;
-          let b = hex as u8;
-          Color::from_argb(0xFF, r, g, b)
-        }
-        _ => panic!("Unexpected rule for color {:?}", pair.as_rule())
-      }.into()
-    })
+    Self::named_or_rgb(pair, Self::color_named)
+  }
+
+  fn named_or_rgb(pair: Pair<Rule>, named: fn(&str) -> Option<Color>) -> Option<Color> {
+    let pair = pair.into_inner().next()?;
+    match pair.as_rule() {
+      Rule::id => named(pair.as_str()),
+      Rule::rgb => {
+        let rgb = u32::from_str_radix(&pair.as_str()[1..], 16).unwrap();
+        Some(Color::new(0xFF000000 | rgb))
+      }
+      _ => panic!("Unexpected rule for color {:?}", pair.as_rule())
+    }
   }
 
   pub(crate) fn str_for<'a>(pair: &Pair<'a, Rule>, rule: Rule) -> Option<&'a str> {
