@@ -4,7 +4,7 @@ mod tests;
 use std::fmt::Display;
 use std::ops::{Add, Mul};
 
-use crate::diagram::attributes::{Attributes, EdgeMovement};
+use crate::diagram::attributes::{ClosedAttributes, EdgeMovement, OpenAttributes};
 use crate::fonts::default_font;
 use skia_safe::{scalar, Color, Font, Point, Rect, Size, Vector};
 
@@ -31,9 +31,9 @@ impl Display for R {
 pub enum Node<'a> {
   Canvas(Size),
   Grid,
-  Group(Attributes<'a>, Used, Vec<Node<'a>>),
-  Closed(Attributes<'a>, Used, Option<Paragraph>, Shape),
-  Open(Attributes<'a>, Rect, Shape),
+  Group(ClosedAttributes<'a>, Used, Vec<Node<'a>>),
+  Closed(ClosedAttributes<'a>, Used, Option<Paragraph>, Shape),
+  Open(OpenAttributes<'a>, Rect, Shape),
   Font(Font),
   Move(Rect),
 }

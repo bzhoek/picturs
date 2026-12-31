@@ -41,25 +41,6 @@ impl Conversion {
     pairs.next().map(|p| p.as_str())
   }
 
-  pub(crate) fn colors_from(pair: &Pair<Rule>, stroke: &Color) -> (Color, Color, Color) {
-    let stroke = Conversion::stroke_color_in(pair).unwrap_or(*stroke);
-    let fill = Conversion::fill_color_in(pair).unwrap_or(Color::TRANSPARENT);
-    let text_color = Conversion::text_color_in(pair).unwrap_or(Color::BLACK);
-    (stroke, fill, text_color)
-  }
-
-  pub(crate) fn stroke_color_in(pair: &Pair<Rule>) -> Option<Color> {
-    Rules::dig_rule(pair, Rule::stroke).and_then(Self::color_from)
-  }
-
-  pub(crate) fn fill_color_in(pair: &Pair<Rule>) -> Option<Color> {
-    Rules::dig_rule(pair, Rule::fill).and_then(Self::color_from)
-  }
-
-  pub(crate) fn text_color_in(pair: &Pair<Rule>) -> Option<Color> {
-    Rules::dig_rule(pair, Rule::text_color).and_then(Self::color_from)
-  }
-
   // https://www.rapidtables.com/web/color/RGB_Color.html
   // https://www.colordic.org/w (Japanese)
   pub(crate) fn color_named(name: &str) -> Option<Color> {
@@ -146,12 +127,6 @@ impl Conversion {
       .map(|p| p.into_inner().next().unwrap().as_str())
   }
 
-  #[allow(clippy::unwrap_or_default)]
-  pub(crate) fn caption(pair: &Pair<Rule>, config: &Config) -> Option<Caption> {
-    Rules::find_rule(pair, Rule::caption)
-      .map(|caption| { Self::caption_from(caption, config) })
-  }
-
   pub(crate) fn font_from(pair: Pair<Rule>, unit: &Unit) -> Font {
     let mut family = fonts::SANS.to_owned();
     let mut size = fonts::DEFAULT_SIZE;
@@ -201,11 +176,6 @@ impl Conversion {
     Caption { text, rect_edge, caption_edge, bounds, opaque }
   }
 
-  pub(crate) fn endings(pair: &Pair<Rule>) -> Option<Endings> {
-    Rules::find_rule(pair, Rule::endings)
-      .map(Self::endings_from)
-  }
-
   pub(crate) fn movement_from(pair: Pair<Rule>, unit: &Unit) -> Movement {
     match pair.as_rule() {
       Rule::rel_movement => {
@@ -251,11 +221,6 @@ impl Conversion {
     Size::new(Length::pixels_for(width, unit), Length::pixels_for(height, unit))
   }
 
-  pub(crate) fn radius_into(attributes: &Pair<Rule>, unit: &Unit) -> Option<f32> {
-    Conversion::length_in(attributes, Rule::radius, unit)
-      .map(|length| length.pixels())
-  }
-
   pub(crate) fn width_into(attributes: &Pair<Rule>, unit: &Unit) -> Option<f32> {
     Conversion::length_in(attributes, Rule::width, unit)
       .map(|length| length.pixels())
@@ -273,11 +238,6 @@ impl Conversion {
       }
       None => Length::new(factor, *unit)
     }
-  }
-
-  pub(crate) fn length_into(attributes: &Pair<Rule>, unit: &Unit) -> Option<f32> {
-    Conversion::length_in(attributes, Rule::length, unit)
-      .map(|length| length.pixels())
   }
 
   fn object_edge_from_degrees(pair: Pair<Rule>) -> ObjectEdge {
@@ -324,11 +284,6 @@ impl Conversion {
       }
     }
     object
-  }
-
-  pub(crate) fn displacement_for(pair: &Pair<Rule>, rule: Rule, unit: &Unit) -> Option<Displacement> {
-    Rules::find_rule(pair, rule)
-      .map(|pair| Self::displacement_from(pair, unit))
   }
 
   pub(crate) fn displacement_from(pair: Pair<Rule>, unit: &Unit) -> Displacement {
@@ -436,12 +391,6 @@ impl Conversion {
     });
 
     Endings { start, end }
-  }
-
-  pub(crate) fn thickness_for(pair: &Pair<Rule>) -> f32 {
-    Rules::find_rule(pair, Rule::thickness)
-      .map(Self::thickness_from)
-      .unwrap_or(1.0)
   }
 
   pub(crate) fn thickness_from(pair: Pair<Rule>) -> f32 {

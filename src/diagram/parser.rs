@@ -1,4 +1,4 @@
-use log::{debug, warn};
+use log::warn;
 use pest::iterators::{Pair, Pairs};
 use pest::Parser;
 use pest_derive::Parser;
@@ -6,15 +6,15 @@ use skia_safe::{Color, ISize, Point, Rect, Size};
 use std::ops::Add;
 use std::path::Path;
 
-use crate::diagram::attributes::{Attributes, ClosedAttributes, OpenAttributes};
+use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::bounds::Bounds;
 use crate::diagram::check::check_statement;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Movement, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, BLOCK_PADDING, HEIGHT};
-use crate::skia::{Canvas, Effect};
+use crate::diagram::types::{Caption, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, BLOCK_PADDING, HEIGHT};
+use crate::skia::Canvas;
 
 #[cfg(test)]
 mod tests;
@@ -81,22 +81,23 @@ impl<'i> Diagram<'i> {
   }
 
   fn node_from<'a>(pair: Pair<'a, Rule>, config: &mut Config, index: &mut Index<'a>, cursor: &mut Point) -> Result<Option<(Rect, Node<'a>)>, ParseError> {
+    let mut closed = |name, shape, defaults| Some(Self::closed_from(&pair, name, shape, defaults, config, index, cursor));
     let result = match pair.as_rule() {
+      Rule::circle => closed(ShapeName::Circle, Shape::Circle, &config.circle),
+      Rule::cylinder => closed(ShapeName::Cylinder, Shape::Cylinder, &config.cylinder),
+      Rule::ellipse => closed(ShapeName::Ellipse, Shape::Ellipse, &config.ellipse),
+      Rule::file => closed(ShapeName::File, Shape::File, &config.file),
+      Rule::oval => closed(ShapeName::Oval, Shape::Oval, &config.oval),
       Rule::grid => Some((Rect::new_empty(), Node::Grid)),
       Rule::canvas => Self::canvas_from(&pair, config),
-      Rule::group => Self::group_from(&pair, config, index, cursor, &config.group)?,
-      Rule::circle => Self::circle_from(&pair, config, index, cursor),
-      Rule::cylinder => Self::cylinder_from(&pair, config, index, cursor),
-      Rule::ellipse => Self::ellipse_from(&pair, config, index, cursor),
-      Rule::file => Self::file_from(&pair, config, index, cursor),
-      Rule::oval => Self::oval_from(&pair, config, index, cursor),
-      Rule::rectangle => Self::box_from(&pair, config, index, cursor),
-      Rule::arrow => Self::arrow_from(pair, config, index, cursor),
-      Rule::line => Self::line_from(pair, config, index, cursor),
-      Rule::sline => Self::sline_from(pair, config, index, cursor),
-      Rule::path => Self::path_from(pair, config, index, cursor),
-      Rule::text => Self::text_from(&pair, config, index, cursor),
-      Rule::dot => Self::dot_from(&pair, config, index, cursor),
+      Rule::group => Some(Self::group_from(&pair, config, index, cursor)?),
+      Rule::rectangle => Some(Self::box_from(&pair, config, index, cursor)),
+      Rule::arrow => Some(Self::arrow_from(&pair, config, index, cursor)),
+      Rule::line => Some(Self::line_from(&pair, config, index, cursor)),
+      Rule::sline => Some(Self::sline_from(&pair, config, index, cursor)),
+      Rule::path => Some(Self::path_from(&pair, config, index, cursor)),
+      Rule::text => Some(Self::text_from(&pair, config, index, cursor)),
+      Rule::dot => Some(Self::dot_from(&pair, config, index, cursor)),
       Rule::flow_to => Self::flow_from(pair, cursor, config),
       Rule::move_to => Self::move_from(&pair, config, index, cursor),
       Rule::font_config => {
@@ -151,46 +152,35 @@ impl<'i> Diagram<'i> {
     Some((Rect::from_size(size), Node::Canvas(size)))
   }
 
-  fn group_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point, shape: &ShapeConfig) -> Result<Option<(Rect, Node<'a>)>, ParseError> {
-    let closed = ClosedAttributes::from(pair, config, shape);
-    let mut attrs = Self::closed_attrs(closed);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Group);
+  fn group_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Result<(Rect, Node<'a>), ParseError> {
+    let mut attrs = ClosedAttributes::from(pair, config, &config.group);
+    attrs.copy_same(index.last_closed(&ShapeName::Group));
 
-    if let Attributes::Closed {
-      title,
-      padding,
-      location,
-      ..
-    } = &attrs
-    {
-      let mut inset = *cursor;
-      inset.offset((*padding, *padding));
+    let mut inset = *cursor;
+    inset.offset((attrs.padding, attrs.padding));
 
-      let mut group_config = config.clone();
-      if let Some(continuation) = Conversion::continuation_in(pair) {
-        group_config.continuation = continuation;
-      }
-      let layout = |inset: &Point, index: &mut Index<'a>| {
-        Self::nodes_from(pair.clone().into_inner(), vec![], inset, group_config.clone(), index)
-      };
-
-      // The position depends on the size, so measure on a copy of the index first.
-      // Shifting afterwards would detach children from the shapes outside that they refer to.
-      let (_, bounds) = layout(&inset, &mut index.clone())?;
-      let measured = Self::group_rect(&bounds, title, *padding, config);
-      let mut positioned = measured.with_offset(inset - Point::new(bounds.left, bounds.top));
-      Self::adjust_topleft(&config.continuation, &mut positioned);
-      index.position_rect(location, &mut positioned);
-      inset.offset(Point::new(positioned.left, positioned.top) - Point::new(measured.left, measured.top));
-
-      let (nodes, bounds) = layout(&inset, index)?;
-      let used = Self::group_rect(&bounds, title, *padding, config);
-
-      index.add(ShapeName::Group, attrs.clone(), used);
-
-      return Ok(Some((used, Node::Group(attrs, used, nodes))));
+    let mut group_config = config.clone();
+    if let Some(continuation) = Conversion::continuation_in(pair) {
+      group_config.continuation = continuation;
     }
-    Ok(None)
+    let layout = |inset: &Point, index: &mut Index<'a>| {
+      Self::nodes_from(pair.clone().into_inner(), vec![], inset, group_config.clone(), index)
+    };
+
+    // The position depends on the size, so measure on a copy of the index first.
+    // Shifting afterwards would detach children from the shapes outside that they refer to.
+    let (_, bounds) = layout(&inset, &mut index.clone())?;
+    let measured = Self::group_rect(&bounds, &attrs.title, attrs.padding, config);
+    let mut positioned = measured.with_offset(inset - Point::new(bounds.left, bounds.top));
+    Self::adjust_topleft(&config.continuation, &mut positioned);
+    index.position_rect(&attrs.location, &mut positioned);
+    inset.offset(Point::new(positioned.left, positioned.top) - Point::new(measured.left, measured.top));
+
+    let (nodes, bounds) = layout(&inset, index)?;
+    let used = Self::group_rect(&bounds, &attrs.title, attrs.padding, config);
+
+    index.add_closed(ShapeName::Group, &attrs, used);
+    Ok((used, Node::Group(attrs, used, nodes)))
   }
 
   fn group_rect(bounds: &Rect, title: &Option<String>, padding: f32, config: &Config) -> Rect {
@@ -203,198 +193,43 @@ impl<'i> Diagram<'i> {
     rect
   }
 
-  fn circle_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let closed = ClosedAttributes::from(pair, config, &config.circle);
-    let mut attrs = Self::closed_attrs(closed);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Circle);
+  fn closed_from<'a>(pair: &Pair<'a, Rule>, name: ShapeName, shape: Shape, defaults: &ShapeConfig, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
+    let mut attrs = ClosedAttributes::from(pair, config, defaults);
+    attrs.copy_same(index.last_closed(&name));
 
-    if let Attributes::Closed {
-      title,
-      width,
-      height,
-      location,
-      ..
-    } = &attrs
-    {
-      let (paragraph, size) = Self::paragraph_sized(title.as_deref(), width, height, config, &config.circle);
-      let mut used = Rect::from_xywh(cursor.x, cursor.y, size.height, size.height);
-
-      Self::adjust_topleft(&config.continuation, &mut used);
-      index.position_rect(location, &mut used);
-      index.add(ShapeName::Circle, attrs.clone(), used);
-      let circle = Node::Closed(attrs, used, paragraph, Shape::Circle);
-      return Some((used, circle));
+    let (paragraph, mut size) = Self::paragraph_sized(attrs.title.as_deref(), attrs.size(defaults), config);
+    if name == ShapeName::Circle {
+      size.width = size.height;
     }
-    None
+    let mut used = Rect::from_point_and_size(*cursor, size);
+
+    Self::adjust_topleft(&config.continuation, &mut used);
+    index.position_rect(&attrs.location, &mut used);
+    index.add_closed(name, &attrs, used);
+
+    (used, Node::Closed(attrs, used, paragraph, shape))
   }
 
-  fn cylinder_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let closed = ClosedAttributes::from(pair, config, &config.cylinder);
-    let mut attrs = Self::closed_attrs(closed);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Cylinder);
+  fn box_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
+    let mut attrs = ClosedAttributes::from(pair, config, &config.rectangle);
+    attrs.copy_same(index.last_closed(&ShapeName::Box));
 
-    if let Attributes::Closed {
-      title,
-      width,
-      height,
-      location,
-      ..
-    } = &attrs
-    {
-      let (paragraph, size) = Self::paragraph_sized(title.as_deref(), width, height, config, &config.cylinder);
-      let mut used = Rect::from_point_and_size(*cursor, size);
+    let direction = config.continuation.direction;
+    let rect = Self::adjust_rect(&Rect::from_size(attrs.size(&config.rectangle)), direction, -attrs.space);
 
-      Self::adjust_topleft(&config.continuation, &mut used);
-      index.position_rect(location, &mut used);
+    let (paragraph, size) = Self::paragraph_sized(attrs.title.as_deref(), rect.size(), config);
+    let mut inner = Rect::from_point_and_size(*cursor, size);
+    inner.bottom += attrs.padding; // for text
 
-      index.add(ShapeName::Cylinder, attrs.clone(), used);
+    Self::adjust_topleft(&config.continuation, &mut inner);
+    index.position_rect(&attrs.location, &mut inner);
 
-      let cylinder = Node::Closed(attrs, used, paragraph, Shape::Cylinder);
-      return Some((used, cylinder));
-    }
-    None
-  }
+    let outer = Self::adjust_rect(&inner, direction, attrs.space);
+    index.add_closed(ShapeName::Box, &attrs, outer);
 
-  fn ellipse_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let closed = ClosedAttributes::from(pair, config, &config.ellipse);
-    let mut attrs = Self::closed_attrs(closed);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Ellipse);
-
-    if let Attributes::Closed {
-      title,
-      width,
-      height,
-      location,
-      ..
-    } = &attrs
-    {
-      let (paragraph, size) = Self::paragraph_sized(title.as_deref(), width, height, config, &config.ellipse);
-      let mut used = Rect::from_point_and_size(*cursor, size);
-
-      Self::adjust_topleft(&config.continuation, &mut used);
-      index.position_rect(location, &mut used);
-      index.add(ShapeName::Ellipse, attrs.clone(), used);
-
-      let ellipse = Node::Closed(attrs, used, paragraph, Shape::Ellipse);
-      return Some((used, ellipse));
-    }
-    None
-  }
-
-  fn file_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let closed = ClosedAttributes::from(pair, config, &config.file);
-    let mut attrs = Self::closed_attrs(closed);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::File);
-
-    if let Attributes::Closed {
-      title,
-      width,
-      height,
-      location,
-      ..
-    } = &attrs
-    {
-      let (paragraph, size) = Self::paragraph_sized(title.as_deref(), width, height, config, &config.file);
-      let mut used = Rect::from_point_and_size(*cursor, size);
-
-      Self::adjust_topleft(&config.continuation, &mut used);
-      index.position_rect(location, &mut used);
-
-      index.add(ShapeName::File, attrs.clone(), used);
-
-      let file = Node::Closed(attrs, used, paragraph, Shape::File);
-      return Some((used, file));
-    }
-    None
-  }
-
-  fn oval_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let closed = ClosedAttributes::from(pair, config, &config.oval);
-    let mut attrs = Self::closed_attrs(closed);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Oval);
-
-    if let Attributes::Closed {
-      title,
-      width,
-      height,
-      location,
-      ..
-    } = &attrs
-    {
-      let (paragraph, size) = Self::paragraph_sized(title.as_deref(), width, height, config, &config.oval);
-      let mut used = Rect::from_point_and_size(*cursor, size);
-
-      Self::adjust_topleft(&config.continuation, &mut used);
-      index.position_rect(location, &mut used);
-      index.add(ShapeName::Oval, attrs.clone(), used);
-
-      let oval = Node::Closed(attrs, used, paragraph, Shape::Oval);
-      return Some((used, oval));
-    }
-    None
-  }
-
-  fn create_rect(width: Option<f32>, height: Option<f32>, config: &ShapeConfig) -> Rect {
-    let width = width.unwrap_or(config.width);
-    let height = height.unwrap_or(config.height);
-    Rect::from_xywh(0., 0., width, height)
-  }
-
-  fn box_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let closed = ClosedAttributes::from(pair, config, &config.rectangle);
-    let mut attrs = Self::closed_attrs(closed);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Box);
-
-    if let Attributes::Closed {
-      title,
-      width,
-      height,
-      padding,
-      space,
-      location,
-      ..
-    } = &attrs
-    {
-      let rect = Self::create_rect(*width, *height, &config.rectangle);
-      let rect = Self::adjust_rect(&rect, config.continuation.direction, -*space);
-
-      let (paragraph, size) = Self::paragraph_sized_(title.as_deref(), rect.size(), config);
-      let mut inner = Rect::from_point_and_size(*cursor, size);
-      inner.bottom += padding; // for text
-
-      Self::adjust_topleft(&config.continuation, &mut inner);
-      index.position_rect(location, &mut inner);
-
-      let outer = Self::adjust_rect(&inner, config.continuation.direction, *space);
-      index.add(ShapeName::Box,attrs.clone(), outer);
-
-      // TODO explain the outer bounds concept with regards to the continuation cursor
-      let bounds = Self::adjust_rect(&outer, config.continuation.direction, *padding);
-      let rectangle = Node::Closed(attrs, inner, paragraph, Shape::Rectangle);
-      return Some((bounds, rectangle));
-    }
-    None
-  }
-
-  fn closed_attrs(closed: ClosedAttributes) -> Attributes {
-    Attributes::Closed {
-      id: closed.id,
-      index: closed.index,
-      same: closed.same,
-      width: closed.width,
-      height: closed.height,
-      padding: closed.padding,
-      radius: closed.radius,
-      space: closed.space,
-      title: closed.title,
-      location: closed.location,
-      endings: closed.endings,
-      stroke: closed.stroke,
-      fill: closed.fill,
-      text: closed.text,
-      thickness: closed.thickness,
-      effect: closed.effect,
-    }
+    // TODO explain the outer bounds concept with regards to the continuation cursor
+    let bounds = Self::adjust_rect(&outer, direction, attrs.padding);
+    (bounds, Node::Closed(attrs, inner, paragraph, Shape::Rectangle))
   }
 
   fn adjust_rect(rect: &Rect, direction: EdgeDirection, change: f32) -> Rect {
@@ -406,85 +241,45 @@ impl<'i> Diagram<'i> {
     rect
   }
 
-  fn arrow_from<'a>(pair: Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let mut open = OpenAttributes::from(&pair, config);
-    index.copy_open_attributes(&mut open, ShapeName::Arrow);
+  fn arrow_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
+    let (attrs, points, rect) = Self::connection_from(pair, ShapeName::Arrow, config, index, cursor);
 
-    let (mut attrs, _) = Attributes::open_attributes(&pair, config, Rule::open_attributes);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Arrow);
-
-    if let Attributes::Open {
-      source,
-      movement,
-      target,
-      length,
-      ref caption,
-      endings,
-      ..
-    } = &attrs
-    {
-      let displacement = Self::movement_or_default(movement, target, length, &config.continuation.end);
-      let points = index.points_from(cursor, source, &displacement, target, open.route);
-      let rect = Bounds::bounds_from_points(&points);
-      let used = Self::used_with_caption(&caption, rect);
-
-      index.add(ShapeName::Arrow, attrs.clone(), rect);
-
-      let mut endings = endings.clone();
-      if endings == Endings::default() {
-        endings.end = Ending::Arrow;
-      }
-
-      let shape = Shape::Arrow(points, caption.clone(), endings.clone());
-      let node = Node::Open(attrs, rect, shape);
-
-      return Some((used, node));
+    let mut endings = attrs.endings.clone();
+    if endings == Endings::default() {
+      endings.end = Ending::Arrow;
     }
-    None
+
+    let shape = Shape::Arrow(points, attrs.caption.clone(), endings);
+    (Self::used_with_caption(&attrs.caption, rect), Node::Open(attrs, rect, shape))
+  }
+
+  fn line_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
+    let (attrs, points, rect) = Self::connection_from(pair, ShapeName::Line, config, index, cursor);
+
+    let shape = Shape::Line(points, attrs.caption.clone(), attrs.endings.clone());
+    (Self::used_with_caption(&attrs.caption, rect), Node::Open(attrs, rect, shape))
+  }
+
+  fn connection_from<'a>(pair: &Pair<'a, Rule>, name: ShapeName, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (OpenAttributes<'a>, Vec<Point>, Rect) {
+    let mut attrs = OpenAttributes::from(pair, config);
+    attrs.copy_same(index.last_open(&name));
+
+    let displacement = Self::movement_or_default(&attrs.movement, &attrs.target, &attrs.length, &config.continuation.end);
+    let points = index.points_from(cursor, &attrs.source, &displacement, &attrs.target, attrs.route);
+    let rect = Bounds::bounds_from_points(&points);
+    index.add_open(name, &attrs, rect);
+
+    (attrs, points, rect)
   }
 
   /// Captions can be place outside the rect for the shape
-  fn used_with_caption(caption: &&Option<Caption>, rect: Rect) -> Rect {
+  fn used_with_caption(caption: &Option<Caption>, rect: Rect) -> Rect {
     let mut used = rect;
     if let Some(caption) = &caption {
       let rect = caption.place_in_rect(&used);
       Bounds::bounds_from_rect(&mut used, rect);
     }
     used
-  }
-
-  fn line_from<'a>(pair: Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let mut open = OpenAttributes::from(&pair, config);
-    index.copy_open_attributes(&mut open, ShapeName::Line);
-
-    let (mut attrs, _) = Attributes::open_attributes(&pair, config, Rule::open_attributes);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Line);
-
-    match &attrs {
-      Attributes::Closed {
-        ..
-      } => panic!("Wrong type"),
-      Attributes::Open {
-        source,
-        target,
-        movement,
-        caption,
-        length,
-        ..
-      } => {
-        let displacement = Self::movement_or_default(movement, target, length, &config.continuation.end);
-        let points = index.points_from(cursor, source, &displacement, target, open.route);
-
-        let rect = Bounds::bounds_from_points(&points);
-        let used = Self::used_with_caption(&caption, rect);
-
-        index.add(ShapeName::Line, attrs.clone(), rect);
-
-        let shape = Shape::Line(points, caption.clone(), open.endings);
-        let node = Node::Open(attrs, rect, shape);
-        Some((used, node))
-      }
-    }
   }
 
   fn movement_or_default(movement: &Option<Displacement>, target: &Option<ObjectEdge>, length: &f32, edge: &Edge) -> Option<Displacement> {
@@ -495,77 +290,35 @@ impl<'i> Diagram<'i> {
     }
   }
 
-  fn sline_from<'a>(pair: Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let (mut attrs, _) = Attributes::open_attributes(&pair, config, Rule::open_attributes);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Line);
+  fn sline_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
+    let mut attrs = OpenAttributes::from(pair, config);
+    attrs.copy_same(index.last_open(&ShapeName::Line));
 
-    match &attrs {
-      Attributes::Closed {
-        ..
-      } => panic!("Wrong type"),
-      Attributes::Open {
-        source,
-        target,
-        movement,
-        caption,
-        length,
-        ref endings,
-        stroke,
-        ..
-      } => {
-        let mut movements = vec!();
-        let mut points = vec!();
-        if let Some(object) = source {
-          movements.push(Movement::ObjectStart { object: object.clone() })
-        } else {
-          points.push(*cursor);
-        }
-        if let Some(movement) = movement {
-          movements.push(Movement::Relative { displacement: movement.clone() })
-        }
-        if let Some(object) = target {
-          movements.push(Movement::ObjectStart { object: object.clone() })
-        }
+    let start = index.point_index(attrs.source.as_ref(), &[]).unwrap_or(*cursor);
+    let end = index.point_index(attrs.target.as_ref(), &[])
+      .unwrap_or(Self::displace_from_start(start, &attrs.movement, &config.continuation, attrs.length));
 
-        let start = index.point_index(source.as_ref(), &[]).unwrap_or(*cursor);
-        let end = index.point_index(target.as_ref(), &[])
-          .unwrap_or(Self::displace_from_start(start, movement, &config.continuation, *length));
+    let mut rect = Rect::from_point_and_size(start, (0, 0));
+    Bounds::bounds_from_point(&mut rect, &end);
 
-        let mut rect = Rect::from_point_and_size(start, (0, 0));
-        Bounds::bounds_from_point(&mut rect, &end);
-        debug!("sline_from {:?} {:?}", pair.as_str(), stroke);
+    index.add_open(ShapeName::Line, &attrs, rect);
 
-        index.add(ShapeName::Line, attrs.clone(), rect);
-
-        let shape = Shape::Sline(vec!(start, end), caption.clone(), endings.clone());
-        let node = Node::Open(attrs, rect, shape);
-        Some((rect, node))
-      }
-    }
+    let shape = Shape::Sline(vec!(start, end), attrs.caption.clone(), attrs.endings.clone());
+    (rect, Node::Open(attrs, rect, shape))
   }
 
-  pub(crate) fn path_from<'a>(pair: Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let open = OpenAttributes::from(&pair, config);
-    let (attrs, _) = Attributes::open_attributes(&pair, config, Rule::open_attributes);
+  fn path_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
+    let attrs = OpenAttributes::from(pair, config);
 
-    let points = index.points_from_movements(cursor, &open.movements);
+    let points = index.points_from_movements(cursor, &attrs.movements);
     let used = Bounds::bounds_from_points(&points);
-    index.insert_shape(ShapeName::Path, open.id, used);
+    index.insert_shape(ShapeName::Path, attrs.id, used);
 
-    let shape = Shape::Path(points, open.caption.clone());
-    let node = Node::Open(attrs, used, shape);
-    Some((used, node))
+    let shape = Shape::Path(points, attrs.caption.clone());
+    (used, Node::Open(attrs, used, shape))
   }
 
-  fn copy_same_attributes(index: &mut Index, attrs: &mut Attributes, shape: ShapeName) {
-    let other = match attrs {
-      Attributes::Closed { .. } => index.last_closed(shape.clone()),
-      Attributes::Open { .. } => index.last_open(shape.clone())
-    }.map(|(_, attrs)| attrs);
-    attrs.copy_attributes(other);
-  }
-
-  fn text_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> Option<(Rect, Node<'a>)> {
+  fn text_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> (Rect, Node<'a>) {
     let id = Conversion::identified_in(pair);
     let title = Conversion::string_in(pair, Rule::inner).unwrap();
     let attributes = Rules::find_rule(pair, Rule::text_attributes).unwrap();
@@ -579,79 +332,48 @@ impl<'i> Diagram<'i> {
       }
       None => {
         let width = Conversion::width_into(&attributes, &config.unit).unwrap_or(config.text.width);
-        let (widths, height) = config.measure_strings(title, width - 2. * TEXT_PADDING);
-        let size = Size::new(width, height);
-        Paragraph { text: title.into(), widths, height, size }
+        Self::paragraph_from(title, width, config)
       }
     };
 
-    let mut used = Rect::from_xywh(cursor.x, cursor.y, paragraph.size.width, paragraph.size.height);
+    let mut used = Rect::from_point_and_size(*cursor, paragraph.size);
     used.bottom += BLOCK_PADDING;
 
     Self::adjust_topleft(&config.continuation, &mut used);
     index.position_rect(&location, &mut used);
 
-    index.insert_shape(ShapeName::Text,id, used);
+    index.insert_shape(ShapeName::Text, id, used);
 
     let shape = Shape::Text(paragraph, location.clone());
-    let attrs = Attributes::Closed {
+    let attrs = ClosedAttributes {
       id,
-      index: 0,
-      same: false,
       width: Some(used.width()),
       height: Some(used.height()),
-      padding: 0.,
-      radius: 0.,
-      space: 0.,
-      title: None,
       location,
-      endings: None,
       stroke: Color::BLACK,
       fill: Color::TRANSPARENT,
       text: Color::BLACK,
       thickness: 1.,
-      effect: Effect::Solid,
+      ..Default::default()
     };
-    let text = Node::Closed(attrs, used, None, shape);
-    Some((used, text))
+    (used, Node::Closed(attrs, used, None, shape))
   }
 
-  fn dot_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> Option<(Rect, Node<'a>)> {
-    let (mut attrs, attributes) = Attributes::open_attributes(pair, config, Rule::dot_attributes);
-    Self::copy_same_attributes(index, &mut attrs, ShapeName::Dot);
+  fn dot_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
+    let attrs = OpenAttributes::from(pair, config);
+    let radius = attrs.radius.unwrap_or(config.dot.pixels());
+    let point = index.point_index(attrs.source.as_ref(), &[]).unwrap_or(*cursor);
 
-    match &attrs {
-      Attributes::Closed {
-        ..
-      } => panic!("Wrong type"),
-      Attributes::Open {
-        id,
-        caption,
-        source,
-        ..
-      } => {
-        let radius = Conversion::radius_into(&attributes, &config.unit).unwrap_or(config.dot.pixels());
-
-        let point = match source {
-          Some(object) => {
-            index.point_index(Some(object), &[]).unwrap()
-          }
-          None => *cursor
-        };
-
-        let mut bounds = Rect::from_xywh(point.x, point.y, 0., 0.);
-        if let Some(caption) = &caption {
-          let rect = Renderer::dot_offset_of(&point, &radius, caption);
-          Bounds::bounds_from_rect(&mut bounds, rect);
-        }
-
-        index.insert_shape(ShapeName::Dot, *id, bounds);
-
-        let shape = Shape::Dot(point, radius, caption.clone());
-        let node = Node::Open(attrs, bounds, shape);
-        Some((bounds, node))
-      }
+    let mut bounds = Rect::from_xywh(point.x, point.y, 0., 0.);
+    if let Some(caption) = &attrs.caption {
+      let rect = Renderer::dot_offset_of(&point, &radius, caption);
+      Bounds::bounds_from_rect(&mut bounds, rect);
     }
+
+    index.insert_shape(ShapeName::Dot, attrs.id, bounds);
+
+    let shape = Shape::Dot(point, radius, attrs.caption.clone());
+    (bounds, Node::Open(attrs, bounds, shape))
   }
 
   fn flow_from<'a>(pair: Pair<'a, Rule>, cursor: &Point, config: &mut Config) -> Option<(Rect, Node<'a>)> {
@@ -714,32 +436,15 @@ impl<'i> Diagram<'i> {
     })
   }
 
-  fn paragraph_sized(title: Option<&str>, width: &Option<f32>, height: &Option<f32>, config: &Config, shape: &ShapeConfig) -> (Option<Paragraph>, Size) {
-    let width = width.unwrap_or(shape.width);
-    let height = height.unwrap_or(shape.height);
-
-    let paragraph = title.map(|title| {
-      let (widths, height) = config.measure_strings(title, width - 2. * TEXT_PADDING);
-      let size = Size::new(width, height);
-      Paragraph { text: title.into(), widths, height, size }
-    });
-
-    let height = paragraph.as_ref().map(|paragraph| height.max(paragraph.height)).unwrap_or(height);
-    (paragraph, Size::new(width, height))
+  fn paragraph_from(title: &str, width: f32, config: &Config) -> Paragraph {
+    let (widths, height) = config.measure_strings(title, width - 2. * TEXT_PADDING);
+    Paragraph { text: title.into(), widths, height, size: Size::new(width, height) }
   }
 
-  fn paragraph_sized_(title: Option<&str>, size: Size, config: &Config) -> (Option<Paragraph>, Size) {
-    let width = size.width;
-    let height = size.height;
-
-    let paragraph = title.map(|title| {
-      let (widths, height) = config.measure_strings(title, width - 2. * TEXT_PADDING);
-      let size = Size::new(width, height);
-      Paragraph { text: title.into(), widths, height, size }
-    });
-
-    let height = paragraph.as_ref().map(|paragraph| height.max(paragraph.height)).unwrap_or(height);
-    (paragraph, Size::new(width, height))
+  fn paragraph_sized(title: Option<&str>, size: Size, config: &Config) -> (Option<Paragraph>, Size) {
+    let paragraph = title.map(|title| Self::paragraph_from(title, size.width, config));
+    let height = paragraph.as_ref().map_or(size.height, |paragraph| size.height.max(paragraph.height));
+    (paragraph, Size::new(size.width, height))
   }
 
   fn adjust_topleft(continuation: &Continuation, used: &mut Rect) {
@@ -754,7 +459,7 @@ impl<'i> Diagram<'i> {
   fn find_nodes<'a>(nodes: &'a [Node], node_id: &str) -> Option<&'a Node<'a>> {
     nodes.iter().find(|node| {
       match node {
-        Node::Group(Attributes::Closed { id, .. }, _, nodes) => {
+        Node::Group(ClosedAttributes { id, .. }, _, nodes) => {
           if let Some(id) = id {
             if id == &node_id {
               return true;

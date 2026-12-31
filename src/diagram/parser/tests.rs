@@ -6,7 +6,7 @@ use pest::error::LineColLocation;
 use pest::Parser;
 use skia_safe::{Point, Rect, Size, Vector};
 
-use crate::diagram::attributes::Attributes;
+use crate::diagram::attributes::ClosedAttributes;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::create_diagram;
 use crate::diagram::index::Index;
@@ -26,10 +26,10 @@ fn should_copy_same_attributes_from_line() {
   Diagram::box_from(&rectangle, &config, &mut index, &cursor);
 
   let line = Conversion::pair_for(Rule::line, r#"line from 1/8 pic1.w 1.5in left "Timer" ljust opaque ->"#);
-  Diagram::line_from(line, &config, &mut index, &cursor);
+  Diagram::line_from(&line, &config, &mut index, &cursor);
 
   let same = Conversion::pair_for(Rule::line, r#"line from 2/8 pic1.w same "Keyboard""#);
-  Diagram::line_from(same, &config, &mut index, &cursor);
+  Diagram::line_from(&same, &config, &mut index, &cursor);
 }
 
 #[test]
@@ -83,8 +83,8 @@ fn line_starts_at_closed_shape_in_shifted_group() {
 
 fn find_closed<'a>(nodes: &'a [Node], name: &str) -> Option<&'a Rect> {
   nodes.iter().find_map(|node| match node {
-    Node::Closed(Attributes::Closed { id, .. }, used, ..) if *id == Some(name) => Some(used),
-    Node::Group(Attributes::Closed { id, .. }, used, _) if *id == Some(name) => Some(used),
+    Node::Closed(ClosedAttributes { id, .. }, used, ..) if *id == Some(name) => Some(used),
+    Node::Group(ClosedAttributes { id, .. }, used, _) if *id == Some(name) => Some(used),
     Node::Group(_, _, children) => find_closed(children, name),
     _ => None
   })
@@ -198,8 +198,21 @@ fn long_attribute_names_equal_short_names() {
 #[test]
 fn solid_overrides_configured_effect() {
   let diagram = create_diagram("set box dashed box solid");
-  let Node::Closed(Attributes::Closed { effect, .. }, ..) = &diagram.nodes[0] else { panic!("Expected Closed") };
+  let Node::Closed(ClosedAttributes { effect, .. }, ..) = &diagram.nodes[0] else { panic!("Expected Closed") };
   assert_eq!(Effect::Solid, *effect);
+}
+
+#[test]
+fn last_repeated_attribute_wins() {
+  for (repeated, last) in [
+    ("line color red color blue", "line color blue"),
+    ("line ln 10 ln 20", "line ln 20"),
+    ("line \"a\" \"b\"", "line \"b\""),
+    ("arrow <- <->", "arrow <->"),
+    ("box color red color blue", "box color blue"),
+  ] {
+    assert_eq!(create_diagram(last).nodes, create_diagram(repeated).nodes, "{repeated}");
+  }
 }
 
 #[test]
