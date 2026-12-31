@@ -387,7 +387,9 @@ impl<'i> Diagram<'i> {
   }
 
   fn dot_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
-    let attrs = OpenAttributes::from(pair, config);
+    let mut attrs = OpenAttributes::from(pair, config);
+    attrs.copy_same_dot(index.last_open(&ShapeName::Dot));
+
     let radius = attrs.radius.unwrap_or(config.dot.pixels());
     let point = index.point_index(attrs.source.as_ref(), &[]).unwrap_or(*cursor);
 
@@ -397,7 +399,7 @@ impl<'i> Diagram<'i> {
       Bounds::bounds_from_rect(&mut bounds, rect);
     }
 
-    index.insert_shape(ShapeName::Dot, attrs.id, bounds);
+    index.add_open(ShapeName::Dot, &attrs, bounds);
 
     let shape = Shape::Dot(point, radius, attrs.caption.clone());
     (bounds, Node::Open(attrs, bounds, shape))

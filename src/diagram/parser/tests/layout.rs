@@ -245,6 +245,24 @@ fn path_and_dot() {
 }
 
 #[test]
+fn same_repeats_radius_and_color_of_dot() {
+  for (string, equal) in [
+    ("dot color red rad 6 dot same", "dot color red rad 6 dot color red rad 6"),
+    ("dot color red rad 6 dot same dot same", "dot color red rad 6 dot color red rad 6 dot color red rad 6"),
+    ("dot color red rad 6 dot same color blue", "dot color red rad 6 dot color blue rad 6"),
+    ("dot color red rad 6 dot same color black rad 8", "dot color red rad 6 dot color black rad 8"),
+    ("dot color red \"a\" above dot same \"b\" below", "dot color red \"a\" above dot color red \"b\" below"),
+    ("dot same", "dot"),
+  ] {
+    let dots = |string| create_diagram(string).nodes.into_iter().map(|node| match node {
+      Node::Open(attrs, rect, shape) => (attrs.stroke, rect, shape),
+      _ => panic!("Expected dots"),
+    }).collect::<Vec<_>>();
+    assert_eq!(dots(equal), dots(string), "{string}");
+  }
+}
+
+#[test]
 fn move_and_flow_leave_space() {
   assert_eq!(120.5, rect_of("box move box.b", "b").left);
   assert_eq!(82.5, rect_of("box flow 10 box.b", "b").left);
