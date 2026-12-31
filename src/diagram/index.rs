@@ -3,7 +3,7 @@ use std::ops::Add;
 use log::error;
 use skia_safe::{Point, Rect};
 
-use crate::diagram::attributes::{Attributes, OpenAttributes};
+use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,27 +46,19 @@ impl From<&str> for ShapeName {
 #[derive(Clone, Debug, Default)]
 pub struct Index<'i> {
   shapes: Vec<(ShapeName, Option<String>, Rect)>,
-  open: Vec<(ShapeName, Attributes<'i>)>,
-  closed: Vec<(ShapeName, Attributes<'i>)>,
+  open: Vec<(ShapeName, OpenAttributes<'i>)>,
+  closed: Vec<(ShapeName, ClosedAttributes<'i>)>,
 }
 
 impl<'a> Index<'a> {
-  pub fn add(&mut self, name: ShapeName, attrs: Attributes<'a>, rect: Rect) {
-    let id = self.insert_type(&name, attrs);
-    self.insert_shape(name, id, rect);
+  pub(crate) fn add_open(&mut self, name: ShapeName, attrs: &OpenAttributes<'a>, rect: Rect) {
+    self.open.push((name.clone(), attrs.clone()));
+    self.insert_shape(name, attrs.id, rect);
   }
 
-  fn insert_type(&mut self, name: &ShapeName, attrs: Attributes<'a>) -> Option<&'a str> {
-    match attrs {
-      Attributes::Closed { id, .. } => {
-        self.closed.push((name.clone(), attrs));
-        id
-      }
-      Attributes::Open { id, .. } => {
-        self.open.push((name.clone(), attrs));
-        id
-      }
-    }
+  pub(crate) fn add_closed(&mut self, name: ShapeName, attrs: &ClosedAttributes<'a>, rect: Rect) {
+    self.closed.push((name.clone(), attrs.clone()));
+    self.insert_shape(name, attrs.id, rect);
   }
 
   pub fn insert_shape(&mut self, name: ShapeName, id: Option<&str>, rect: Rect) {
@@ -74,18 +66,16 @@ impl<'a> Index<'a> {
     self.shapes.push((name, id, rect));
   }
 
-  pub(crate) fn last_open(&self, shape: ShapeName) -> Option<&(ShapeName, Attributes<'_>)> {
-    Self::last_shape(shape, &self.open)
+  pub(crate) fn last_open(&self, name: &ShapeName) -> Option<&OpenAttributes<'a>> {
+    Self::last_attributes(name, &self.open)
   }
 
-  pub(crate) fn last_closed(&self, shape: ShapeName) -> Option<&(ShapeName, Attributes<'_>)> {
-    Self::last_shape(shape, &self.closed)
+  pub(crate) fn last_closed(&self, name: &ShapeName) -> Option<&ClosedAttributes<'a>> {
+    Self::last_attributes(name, &self.closed)
   }
 
-  fn last_shape<'b>(shape: ShapeName, vec: &'b Vec<(ShapeName, Attributes<'b>)>) -> Option<&'b (ShapeName, Attributes<'b>)> {
-    vec.iter().filter(|(name, _)| {
-      shape == *name
-    }).next_back()
+  fn last_attributes<'b, T>(name: &ShapeName, shapes: &'b [(ShapeName, T)]) -> Option<&'b T> {
+    shapes.iter().rev().find(|(other, _)| other == name).map(|(_, attrs)| attrs)
   }
 
   /// modify a rectangle by any edge and displacements
@@ -243,14 +233,5 @@ impl<'a> Index<'a> {
       let _ = point.add(displacement.offset());
     }
     point
-  }
-
-  pub(crate) fn copy_open_attributes(&self, attrs: &mut OpenAttributes, shape: ShapeName) {
-    if !attrs.same {
-      return;
-    }
-    if let Some((_, Attributes::Open { endings, .. })) = self.last_open(shape) {
-      attrs.endings = endings.clone();
-    }
   }
 }

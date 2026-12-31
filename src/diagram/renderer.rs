@@ -5,7 +5,7 @@ use log::warn;
 use skia_safe::textlayout::TextAlign;
 use skia_safe::{Color, PaintStyle, Point, Rect};
 
-use crate::diagram::attributes::Attributes;
+use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::parser::TEXT_PADDING;
 use crate::diagram::types::Node::{Closed, Group, Open};
 use crate::diagram::types::{Caption, Ending, Endings, Length, Node, Paragraph, Radius, Shape, Unit};
@@ -43,7 +43,7 @@ impl Renderer {
       canvas.paint.set_stroke_width(1.0);
 
       match node {
-        Group(Attributes::Closed { radius, title, thickness, effect, stroke, .. }, used, nodes) => {
+        Group(ClosedAttributes { radius, title, thickness, effect, stroke, .. }, used, nodes) => {
           Self::render_to_canvas(canvas, nodes);
 
           if let Some(title) = title {
@@ -58,11 +58,11 @@ impl Renderer {
             canvas.rectangle(used, *radius);
           }
         }
-        Open(Attributes::Open { thickness, stroke, .. }, used, shape) => {
+        Open(OpenAttributes { thickness, stroke, .. }, used, shape) => {
           let used = Self::align_rect(used, *thickness);
           Self::render_shape(canvas, &used, stroke, shape, thickness);
         }
-        Closed(Attributes::Closed { radius, thickness, effect, stroke, fill, text, location, endings, .. }, used, paragraph, shape) => {
+        Closed(ClosedAttributes { radius, thickness, effect, stroke, fill, text, location, endings, .. }, used, paragraph, shape) => {
           let used = Self::align_rect(used, *thickness);
 
           canvas.stroke_with(*thickness, *stroke, effect);
@@ -121,7 +121,6 @@ impl Renderer {
         Node::Move(_used) => {}
         Node::Canvas(_) => {}
         Node::Grid => {}
-        _ => warn!("Cannot render: {:?}", node),
       }
     }
   }

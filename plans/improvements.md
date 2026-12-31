@@ -79,7 +79,7 @@ All fixed before step 6.
   - Done when every input in the table above has a passing test.
 - [x] **5. Return errors.** Make `parse_string` return `Result`, with line and column in messages. Report unknown ids. Changes the public API.
   - Done when no invalid input tested makes the CLI panic.
-- [ ] **6. Remove duplication.** One builder for closed shapes, one attribute struct per kind. Depends on 2 and 3.
+- [x] **6. Remove duplication.** One builder for closed shapes, one attribute struct per kind. Depends on 2 and 3.
   - Done when the suite passes without changes to reference images.
 - [ ] **7. Clean up.** Fix clippy warnings, move `src/test.rs` out of the public API, and keep or remove `src/pic.rs`.
   - Done when `cargo clippy --all-targets` has no warnings.

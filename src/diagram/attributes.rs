@@ -1,134 +1,22 @@
 use crate::diagram::conversion::Conversion;
 use crate::diagram::parser::Rule;
-use crate::diagram::rules::Rules;
 use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, Movement, ObjectEdge, Radius, ShapeConfig};
 use crate::skia::Effect;
 use pest::iterators::Pair;
-use skia_safe::Color;
+use skia_safe::{Color, Size};
 
 pub(crate) type EdgeMovement = (Edge, Vec<Displacement>, ObjectEdge);
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Attributes<'a> {
-  Closed {
-    id: Option<&'a str>,
-    index: usize,
-    same: bool,
-    width: Option<f32>,
-    height: Option<f32>,
-    padding: f32,
-    radius: Radius,
-    space: f32,
-    title: Option<String>,
-    location: Option<EdgeMovement>,
-    endings: Option<Endings>,
-    stroke: Color,
-    fill: Color,
-    text: Color,
-    thickness: f32,
-    effect: Effect,
-  },
-  Open {
-    id: Option<&'a str>,
-    same: bool,
-    caption: Option<Caption>,
-    length: f32,
-    endings: Endings,
-    source: Option<ObjectEdge>,
-    target: Option<ObjectEdge>,
-    movement: Option<Displacement>,
-    stroke: Color,
-    thickness: f32,
-  },
-}
-
-impl Attributes<'_> {
-  pub(crate) fn open_attributes<'a>(pair: &Pair<'a, Rule>, config: &Config, rule: Rule) -> (Attributes<'a>, Pair<'a, Rule>) {
-    let attributes = Rules::get_rule(pair, rule);
-    let (stroke, _fill, _text) = Conversion::colors_from(&attributes, &Color::BLACK);
-
-    (Attributes::Open {
-      id: Conversion::identified_in(pair),
-      caption: Conversion::caption(&attributes, config),
-      length: Conversion::length_into(&attributes, &config.unit).unwrap_or(config.line.pixels()),
-      endings: Conversion::endings(&attributes).unwrap_or_default(),
-      source: Conversion::fraction_edge_for(&attributes, Rule::source),
-      target: Conversion::fraction_edge_for(&attributes, Rule::target),
-      movement: Conversion::displacement_for(&attributes, Rule::rel_movement, &config.unit),
-      same: Rules::find_rule(&attributes, Rule::same).is_some(),
-      stroke,
-      thickness: Conversion::thickness_for(&attributes),
-    }, attributes)
-  }
-
-  pub(crate) fn copy_attributes(&mut self, other: Option<&Attributes>) {
-    match (self, other) {
-      (Attributes::Closed {
-        same,
-        width,
-        height,
-        ..
-      }, Some(Attributes::Closed {
-        width: last_width,
-        height: last_height,
-        ..
-      })
-      ) => {
-        if !*same {
-          return;
-        }
-        if width.is_none() {
-          *width = *last_width;
-        }
-        if height.is_none() {
-          *height = *last_height;
-        }
-      }
-      (Attributes::Open {
-        same,
-        endings,
-        movement,
-        caption,
-        ..
-      }, Some(Attributes::Open {
-        endings: last_endings,
-        movement: last_movement,
-        caption: last_caption,
-        ..
-      })
-      ) => {
-        if !*same {
-          return;
-        }
-        *endings = last_endings.clone();
-        if movement.is_none() {
-          movement.clone_from(last_movement);
-        }
-        if let Some(caption) = &mut *caption {
-          if let Some(last) = last_caption.as_ref() {
-            caption.rect_edge = last.rect_edge.clone();
-            caption.caption_edge = last.caption_edge.clone();
-            caption.opaque = last.opaque;
-          }
-        }
-      }
-      _ => {}
-    }
-  }
-}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ClosedAttributes<'a> {
   pub(crate) id: Option<&'a str>,
-  pub(crate) index: usize,
   pub(crate) same: bool,
   pub(crate) width: Option<f32>,
   pub(crate) height: Option<f32>,
   pub(crate) padding: f32,
-  pub(crate) radius: f32,
+  pub(crate) radius: Radius,
   pub(crate) space: f32,
   pub(crate) title: Option<String>,
-  pub(crate) strings: Vec<String>,
   pub(crate) location: Option<EdgeMovement>,
   pub(crate) endings: Option<Endings>,
   pub(crate) stroke: Color,
@@ -140,53 +28,62 @@ pub struct ClosedAttributes<'a> {
 
 impl<'a> ClosedAttributes<'a> {
   pub(crate) fn from(pair: &Pair<'a, Rule>, config: &Config, shape: &ShapeConfig) -> Self {
-    let mut attrs = ClosedAttributes::default();
+    let mut attrs = ClosedAttributes {
+      padding: shape.padding,
+      radius: shape.radius,
+      space: shape.space,
+      stroke: shape.stroke,
+      fill: Color::TRANSPARENT,
+      text: Color::BLACK,
+      thickness: 1.0,
+      effect: shape.effect,
+      ..Default::default()
+    };
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
         Rule::identified => attrs.id = Some(pair.into_inner().next().unwrap().as_str()),
-        Rule::closed_attributes => Self::attributes(&pair, config, shape, &mut attrs),
-        // _ => panic!("Unexpected {:?}", pair)
+        Rule::closed_attributes => attrs.read(&pair, config, shape),
         _ => {}
       }
     });
     attrs
   }
 
-  pub(crate) fn attributes(pair: &Pair<'a, Rule>, config: &Config, shape: &ShapeConfig, attrs: &mut ClosedAttributes<'a>) {
-    attrs.fill = Color::TRANSPARENT;
-    attrs.stroke = shape.stroke;
-    attrs.effect = shape.effect;
-    attrs.thickness = 1.0;
-    attrs.text = Color::BLACK;
-    attrs.radius = shape.radius;
-    attrs.space = shape.space;
-    attrs.padding = shape.padding;
-
+  fn read(&mut self, pair: &Pair<'a, Rule>, config: &Config, shape: &ShapeConfig) {
+    let mut strings = vec![];
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
-        Rule::string => {
-          attrs.strings.push(Conversion::string_from(pair));
-        }
-        Rule::same => attrs.same = true,
-        Rule::height => attrs.height = Conversion::length_from_(pair, &config.unit, shape.height).pixels().into(),
-        Rule::width => attrs.width = Conversion::length_from_(pair, &config.unit, shape.width).pixels().into(),
-        Rule::padding => attrs.padding = Conversion::length_from(pair, &config.unit).pixels(),
-        Rule::space => attrs.space = Conversion::length_from(pair, &config.unit).pixels(),
-        Rule::location => attrs.location = Some(Conversion::location_from(pair, &config.unit)),
-        Rule::stroke => attrs.stroke = Conversion::color_from(pair).unwrap_or(attrs.stroke),
-        Rule::fill => attrs.fill = Conversion::color_from(pair).unwrap_or(attrs.fill),
-        Rule::thickness => attrs.thickness = Conversion::thickness_from(pair),
-        Rule::effect => attrs.effect = Conversion::effect_from(pair),
-        Rule::radius => attrs.radius = Conversion::length_from(pair, &config.unit).pixels(),
-        Rule::text_color => attrs.text = Conversion::color_from(pair).unwrap_or(attrs.text),
-        Rule::endings => attrs.endings = Conversion::endings_from(pair).into(),
+        Rule::string => strings.push(Conversion::string_from(pair)),
+        Rule::same => self.same = true,
+        Rule::height => self.height = Conversion::length_from_(pair, &config.unit, shape.height).pixels().into(),
+        Rule::width => self.width = Conversion::length_from_(pair, &config.unit, shape.width).pixels().into(),
+        Rule::padding => self.padding = Conversion::length_from(pair, &config.unit).pixels(),
+        Rule::space => self.space = Conversion::length_from(pair, &config.unit).pixels(),
+        Rule::location => self.location = Some(Conversion::location_from(pair, &config.unit)),
+        Rule::stroke => self.stroke = Conversion::color_from(pair).unwrap_or(self.stroke),
+        Rule::fill => self.fill = Conversion::color_from(pair).unwrap_or(self.fill),
+        Rule::thickness => self.thickness = Conversion::thickness_from(pair),
+        Rule::effect => self.effect = Conversion::effect_from(pair),
+        Rule::radius => self.radius = Conversion::length_from(pair, &config.unit).pixels(),
+        Rule::text_color => self.text = Conversion::color_from(pair).unwrap_or(self.text),
+        Rule::endings => self.endings = Conversion::endings_from(pair).into(),
         Rule::continuation => {}
         _ => panic!("Unexpected {:?}", pair)
       }
     });
-    if !attrs.strings.is_empty() {
-      attrs.title = Some(attrs.strings.join("\n"));
+    if !strings.is_empty() {
+      self.title = Some(strings.join("\n"));
     }
+  }
+
+  pub(crate) fn size(&self, shape: &ShapeConfig) -> Size {
+    Size::new(self.width.unwrap_or(shape.width), self.height.unwrap_or(shape.height))
+  }
+
+  pub(crate) fn copy_same(&mut self, last: Option<&ClosedAttributes>) {
+    let Some(last) = last.filter(|_| self.same) else { return };
+    self.width = self.width.or(last.width);
+    self.height = self.height.or(last.height);
   }
 }
 
@@ -196,48 +93,72 @@ pub struct OpenAttributes<'a> {
   pub(crate) same: bool,
   pub(crate) route: bool,
   pub(crate) caption: Option<Caption>,
-  length: f32,
+  pub(crate) length: f32,
+  pub(crate) radius: Option<Radius>,
   pub(crate) endings: Endings,
-  source: Option<ObjectEdge>,
-  target: Option<ObjectEdge>,
-  movement: Option<Displacement>,
+  pub(crate) source: Option<ObjectEdge>,
+  pub(crate) target: Option<ObjectEdge>,
+  /// The first relative movement, only a path follows all `movements`
+  pub(crate) movement: Option<Displacement>,
   pub(crate) movements: Vec<Movement>,
-  stroke: Color,
-  thickness: f32,
+  pub(crate) stroke: Color,
+  pub(crate) thickness: f32,
 }
 
 impl<'a> OpenAttributes<'a> {
-  pub(crate) fn from(pair: &Pair<'a, Rule>, config: &Config) -> OpenAttributes<'a> {
-    let mut attrs = OpenAttributes::default();
+  pub(crate) fn from(pair: &Pair<'a, Rule>, config: &Config) -> Self {
+    let mut attrs = OpenAttributes {
+      length: config.line.pixels(),
+      stroke: Color::BLACK,
+      thickness: 1.0,
+      ..Default::default()
+    };
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
         Rule::identified => attrs.id = Some(pair.into_inner().next().unwrap().as_str()),
-        Rule::open_attributes => OpenAttributes::attributes(&pair, config, &mut attrs),
+        Rule::open_attributes | Rule::dot_attributes => attrs.read(&pair, config),
         _ => panic!("Unexpected {:?}", pair)
       }
     });
     attrs
   }
 
-  pub(crate) fn attributes(pair: &Pair<'a, Rule>, config: &Config, attrs: &mut OpenAttributes<'a>) {
+  fn read(&mut self, pair: &Pair<'a, Rule>, config: &Config) {
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
-        Rule::endings => attrs.endings = Conversion::endings_from(pair),
-        Rule::caption => attrs.caption = Some(Conversion::caption_from(pair, config)),
-        Rule::length => attrs.length = Conversion::length_from(pair, &config.unit).pixels(),
-        Rule::same => attrs.same = true,
-        Rule::route => attrs.route = true,
-        Rule::source => attrs.source = Some(Conversion::fraction_edge_from(pair)),
-        Rule::target => attrs.target = Some(Conversion::fraction_edge_from(pair)),
-        Rule::stroke => attrs.stroke = Conversion::color_from(pair).unwrap_or(attrs.stroke),
-        Rule::thickness => attrs.thickness = Conversion::thickness_from(pair),
+        Rule::endings => self.endings = Conversion::endings_from(pair),
+        Rule::caption => self.caption = Some(Conversion::caption_from(pair, config)),
+        Rule::length => self.length = Conversion::length_from(pair, &config.unit).pixels(),
+        Rule::radius => self.radius = Some(Conversion::length_from(pair, &config.unit).pixels()),
+        Rule::same => self.same = true,
+        Rule::route => self.route = true,
+        Rule::source => self.source = Some(Conversion::fraction_edge_from(pair)),
+        Rule::target => self.target = Some(Conversion::fraction_edge_from(pair)),
+        Rule::stroke => self.stroke = Conversion::color_from(pair).unwrap_or(self.stroke),
+        Rule::thickness => self.thickness = Conversion::thickness_from(pair),
         Rule::rel_movement | Rule::abs_movement => {
           let movement = Conversion::movement_from(pair, &config.unit);
-          attrs.movements.push(movement)
+          if let (None, Movement::Relative { displacement }) = (&self.movement, &movement) {
+            self.movement = Some(displacement.clone());
+          }
+          self.movements.push(movement)
         }
         _ => panic!("Unexpected {:?}", pair)
       }
     });
+  }
+
+  pub(crate) fn copy_same(&mut self, last: Option<&OpenAttributes>) {
+    let Some(last) = last.filter(|_| self.same) else { return };
+    self.endings = last.endings.clone();
+    if self.movement.is_none() {
+      self.movement.clone_from(&last.movement);
+    }
+    if let (Some(caption), Some(last)) = (&mut self.caption, &last.caption) {
+      caption.rect_edge = last.rect_edge.clone();
+      caption.caption_edge = last.caption_edge.clone();
+      caption.opaque = last.opaque;
+    }
   }
 }
 
