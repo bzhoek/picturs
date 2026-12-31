@@ -38,6 +38,24 @@ Open and closed shaped share many attributes, but some only apply to one type:
 | height    | target    |
 | padding   | arrows    |
 
+### Arcs
+
+An `arc` is a part of a circle. It turns left, or right with `cw`:
+
+```
+arc                                 # quarter circle from the cursor
+arc cw rad 1cm                      # turns right, radius is 0.5in by default
+arc from a.n end b.n cw             # quarter circle between two shapes
+arc from a.n end b.n cw rad 5cm     # same, but flatter
+arc 3cm right cw -> "next" above    # end point relative to the start
+```
+
+Going from left to right, `cw` passes over the top and `ccw` along the bottom. The arc is never more than half a circle, so a radius that is too small becomes half the distance between the points.
+
+The next shape starts where the arc ends. The flow stays the same.
+
+![Arcs](tests/snapshots/diagram-arcs.png)
+
 ## Flow
 
 The `flow` statement determines where the cursor ends for the next statement:

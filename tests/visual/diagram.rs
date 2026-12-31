@@ -137,6 +137,26 @@ mod tests {
   }
 
   #[test]
+  fn arcs() {
+    let string = r#"
+      box.a "A"
+      box.b "B" 2in right from a.e
+      box.c "C" 2in right from b.e
+      arc from a.n end b.n cw -> "next" above
+      arc from b.s end a.s cw -> "back" below color red thick
+      arc from b.n end c.n cw rad 5cm <-> "flatter" above
+      arc from b.s end c.s rad 1cm *-> "half" above
+      dot at c.e
+      arc ->
+      box "Up"
+      dot at c.e
+      arc cw rad 1cm ->
+      box "Down"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn top_down_line() {
     let string = r#"
       continue down-left

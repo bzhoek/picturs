@@ -10,6 +10,7 @@ pub mod conversion;
 pub mod renderer;
 pub mod index;
 pub mod edges;
+pub mod arc;
 mod attributes;
 pub mod bounds;
 mod check;

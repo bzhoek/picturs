@@ -17,6 +17,7 @@ pub enum ShapeName {
   Text,
   Oval,
   File,
+  Arc,
   Arrow,
   Line,
   Path,
@@ -25,6 +26,7 @@ pub enum ShapeName {
 impl ShapeName {
   pub fn some(name: &str) -> Option<Self> {
     match name {
+      "arc" => Some(ShapeName::Arc),
       "box" => Some(ShapeName::Box),
       "group" => Some(ShapeName::Group),
       "ellipse" => Some(ShapeName::Ellipse),

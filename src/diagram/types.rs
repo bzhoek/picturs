@@ -4,6 +4,7 @@ mod tests;
 use std::fmt::Display;
 use std::ops::{Add, Mul};
 
+use crate::diagram::arc::Arc;
 use crate::diagram::attributes::{ClosedAttributes, EdgeMovement, OpenAttributes};
 use crate::fonts::{self, default_font};
 use skia_safe::{scalar, Color, Font, Point, Rect, Size, Vector};
@@ -50,6 +51,7 @@ pub enum Shape {
   File,
   Text(Paragraph, Option<EdgeMovement>),
 
+  Arc(Arc, Option<Caption>, Endings),
   Arrow(Vec<Point>, Option<Caption>, Endings),
   Line(Vec<Point>, Option<Caption>, Endings),
   Sline(Vec<Point>, Option<Caption>, Endings),

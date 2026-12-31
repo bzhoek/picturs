@@ -1,3 +1,4 @@
+use crate::diagram::arc::Turn;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::parser::Rule;
 use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, Movement, ObjectEdge, Radius, ShapeConfig};
@@ -95,10 +96,11 @@ pub struct OpenAttributes<'a> {
   pub(crate) caption: Option<Caption>,
   pub(crate) length: f32,
   pub(crate) radius: Option<Radius>,
+  pub(crate) turn: Option<Turn>,
   pub(crate) endings: Endings,
   pub(crate) source: Option<ObjectEdge>,
   pub(crate) target: Option<ObjectEdge>,
-  /// The first relative movement, only a path follows all `movements`
+  /// The first relative movement, only paths and arcs use all `movements`
   pub(crate) movement: Option<Displacement>,
   pub(crate) movements: Vec<Movement>,
   pub(crate) stroke: Color,
@@ -116,7 +118,7 @@ impl<'a> OpenAttributes<'a> {
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
         Rule::identified => attrs.id = Some(pair.into_inner().next().unwrap().as_str()),
-        Rule::open_attributes | Rule::dot_attributes => attrs.read(&pair, config),
+        Rule::open_attributes | Rule::dot_attributes | Rule::arc_attributes => attrs.read(&pair, config),
         _ => panic!("Unexpected {:?}", pair)
       }
     });
@@ -131,6 +133,7 @@ impl<'a> OpenAttributes<'a> {
         Rule::length => self.length = Conversion::length_from(pair, &config.unit).pixels(),
         Rule::radius => self.radius = Some(Conversion::length_from(pair, &config.unit).pixels()),
         Rule::same => self.same = true,
+        Rule::turn => self.turn = Some(pair.as_str().into()),
         Rule::route => self.route = true,
         Rule::source => self.source = Some(Conversion::fraction_edge_from(pair)),
         Rule::target => self.target = Some(Conversion::fraction_edge_from(pair)),
@@ -151,6 +154,11 @@ impl<'a> OpenAttributes<'a> {
   pub(crate) fn copy_same(&mut self, last: Option<&OpenAttributes>) {
     let Some(last) = last.filter(|_| self.same) else { return };
     self.endings = last.endings.clone();
+    self.radius = self.radius.or(last.radius);
+    self.turn = self.turn.or(last.turn);
+    if self.movements.is_empty() {
+      self.movements.clone_from(&last.movements);
+    }
     if self.movement.is_none() {
       self.movement.clone_from(&last.movement);
     }

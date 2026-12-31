@@ -265,6 +265,13 @@ impl Canvas {
     self.target.canvas().draw_oval(rect, &self.paint);
   }
 
+  /// Strokes a part of the circle in `rect`, with angles in degrees
+  pub fn arc(&mut self, rect: &Rect, start: f32, sweep: f32) {
+    self.begin_path();
+    self.path.arc_to(rect, start, sweep, true);
+    self.stroke();
+  }
+
   pub fn file(&mut self, rect: &Rect) {
     let fold = 16.;
     self.move_to(rect.left, rect.top);
