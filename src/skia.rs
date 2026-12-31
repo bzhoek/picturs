@@ -2,7 +2,7 @@ use std::fs;
 
 use anyhow::{ensure, Context};
 use log::warn;
-use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle, Path, PathEffect, Point, Rect, scalar, Surface, surfaces, svg};
+use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle, PathBuilder, PathEffect, Point, Rect, scalar, Surface, surfaces, svg};
 use skia_safe::svg::canvas::Flags;
 use skia_safe::textlayout::{FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, StrutStyle, TextAlign, TextStyle};
 
@@ -35,7 +35,7 @@ impl Target {
 pub struct Canvas {
   target: Target,
   size: ISize,
-  path: Path,
+  path: PathBuilder,
   pub paint: Paint,
   pub font: Font,
   font_collection: FontCollection,
@@ -64,7 +64,7 @@ impl Canvas {
   }
 
   fn with_target(mut target: Target, size: ISize, background: Option<Color>) -> Canvas {
-    let path = Path::new();
+    let path = PathBuilder::new();
     let mut paint = Paint::default();
     paint.set_color(Color::BLACK);
     paint.set_anti_alias(true);
@@ -151,11 +151,11 @@ impl Canvas {
 
   /// Fills or strokes, depending on whether `fill_with` or `stroke_with` came last
   fn draw_path(&mut self) {
+    let path = self.path.detach();
     // SVG gets an element for every path, also for empty ones
-    if !self.path.is_empty() && self.is_visible() {
-      self.target.canvas().draw_path(&self.path, &self.paint);
+    if !path.is_empty() && self.is_visible() {
+      self.target.canvas().draw_path(&path, &self.paint);
     }
-    self.path.reset();
   }
 
   /// Skia draws a line of width 0 as thin as possible, instead of not at all
@@ -316,10 +316,8 @@ impl Canvas {
   pub fn into_data(self) -> anyhow::Result<Data> {
     match self.target {
       Target::Png(mut surface) => {
-        let image = surface.image_snapshot();
-        let mut context = surface.direct_context();
-        image
-          .encode(context.as_mut(), EncodedImageFormat::PNG, None)
+        surface.image_snapshot()
+          .encode(None, EncodedImageFormat::PNG, None)
           .context("cannot encode the image as PNG")
       }
       Target::Svg(canvas) => {
