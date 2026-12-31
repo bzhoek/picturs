@@ -142,6 +142,18 @@ The defaults sizes are the same as GNU PIC:
 | line    | 0.5" long               |
 | arrow   | 0.5" long               |
 
+### Colors
+
+The named colors come from [Excalidraw](https://excalidraw.com). `fill` uses a lighter shade than `color` and `text`, so the same name works for all three:
+
+```
+box "red" color red fill red text red thick
+```
+
+![Named colors](tests/snapshots/colors-palette.png)
+
+`grey` and `dgrey` also work. `color` accepts hex values too, such as `color #645590`.
+
 ### Alignment
 
 The position of captions on lines and arrows is determined by the alignment suffix, like `above` and `below` for horizontal lines.
