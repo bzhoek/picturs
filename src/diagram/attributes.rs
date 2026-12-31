@@ -117,7 +117,7 @@ impl<'a> OpenAttributes<'a> {
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
         Rule::identified => attrs.id = Some(pair.into_inner().next().unwrap().as_str()),
-        Rule::open_attributes | Rule::dot_attributes | Rule::arc_attributes => attrs.read(&pair, config),
+        Rule::open_attributes | Rule::path_attributes | Rule::dot_attributes | Rule::arc_attributes => attrs.read(&pair, config),
         _ => panic!("Unexpected {:?}", pair)
       }
     });

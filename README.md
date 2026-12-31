@@ -38,6 +38,17 @@ Open and closed shaped share many attributes, but some only apply to one type:
 | height    | target    |
 | padding   | arrows    |
 
+### Connections
+
+`line`, `sline`, `arrow` and `arc` go `from` one shape `to` another. `end` means the same as `to`:
+
+```
+arrow from a.e to b.w
+arrow from a.e end b.w
+```
+
+In a `path`, `to` adds a point, so it can be used more than once.
+
 ### Arcs
 
 An `arc` is a part of a circle. It turns left, or right with `cw`:
