@@ -471,10 +471,18 @@ impl<'i> Diagram<'i> {
   }
 
   pub fn render_to_file(&mut self, filepath: &str) -> anyhow::Result<()> {
-    let mut canvas = Canvas::try_new(self.size, None)?;
-    self.write_to_file(filepath, &mut canvas)
+    let canvas = Self::canvas_for(filepath.as_ref(), self.size, None)?;
+    self.write_to_file(filepath, canvas)
   }
 
+  fn canvas_for(path: &Path, size: ISize, background: Option<Color>) -> anyhow::Result<Canvas> {
+    match path.extension() {
+      Some(extension) if extension.eq_ignore_ascii_case("svg") => Canvas::try_new_svg(size, background),
+      _ => Canvas::try_new(size, background),
+    }
+  }
+
+  /// Writes SVG when the extension is `svg`, and PNG otherwise
   pub fn shrink_to_file<P: AsRef<Path>>(&mut self, path: P, background: Option<Color>) -> anyhow::Result<()> {
     let rect = self.nodes.iter().find_map(|node| match node {
       Node::Canvas(size) => Some(Rect::from_size(*size)),
@@ -484,21 +492,21 @@ impl<'i> Diagram<'i> {
     let rect = rect.with_outset(self.inset);
     let size = ISize::new(rect.width() as i32, rect.height() as i32);
 
-    let mut canvas = Canvas::try_new(size, background)?;
-    self.write_to_file(path, &mut canvas)
+    let canvas = Self::canvas_for(path.as_ref(), size, background)?;
+    self.write_to_file(path, canvas)
   }
 
-  fn write_to_file<P: AsRef<Path>>(&mut self, filepath: P, canvas: &mut Canvas) -> anyhow::Result<()> {
+  fn write_to_file<P: AsRef<Path>>(&mut self, filepath: P, mut canvas: Canvas) -> anyhow::Result<()> {
     if self.nodes.iter().any(|node| matches!(node, Node::Grid)) {
-      Renderer::render_grid(canvas, self.inset);
+      Renderer::render_grid(&mut canvas, self.inset);
     }
 
     let (dx, dy) = (-self.bounds.left + self.inset.x, -self.bounds.top + self.inset.y);
     let (dx, dy) = (dx.trunc(), dy.trunc());
     canvas.translate(dx, dy);
 
-    Renderer::render_to_canvas(canvas, &self.nodes);
-    canvas.write_png(filepath)
+    Renderer::render_to_canvas(&mut canvas, &self.nodes);
+    canvas.write(filepath)
   }
 }
 

@@ -1,7 +1,9 @@
-use std::{fs, mem};
+use std::fs;
 
-use anyhow::Context;
-use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle, Path, PathEffect, Point, Rect, scalar, Surface, surfaces};
+use anyhow::{ensure, Context};
+use log::warn;
+use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle, Path, PathEffect, Point, Rect, scalar, Surface, surfaces, svg};
+use skia_safe::svg::canvas::Flags;
 use skia_safe::textlayout::{FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, StrutStyle, TextAlign, TextStyle};
 
 use crate::fonts;
@@ -16,12 +18,28 @@ pub enum Effect {
   Solid,
 }
 
+enum Target {
+  Png(Surface),
+  Svg(svg::Canvas),
+}
+
+impl Target {
+  fn canvas(&mut self) -> &skia_safe::Canvas {
+    match self {
+      Target::Png(surface) => surface.canvas(),
+      Target::Svg(canvas) => canvas,
+    }
+  }
+}
+
 pub struct Canvas {
-  pub surface: Surface,
+  target: Target,
+  size: ISize,
   path: Path,
   pub paint: Paint,
   pub font: Font,
   font_collection: FontCollection,
+  has_emoji: bool,
 }
 
 impl Canvas {
@@ -32,28 +50,46 @@ impl Canvas {
 
   pub fn try_new(size: impl Into<ISize>, background: Option<Color>) -> anyhow::Result<Canvas> {
     let size = size.into();
-    let mut surface = surfaces::raster_n32_premul(size)
+    let surface = surfaces::raster_n32_premul(size)
       .with_context(|| format!("cannot create an image of {} x {} pixels", size.width, size.height))?;
+    Ok(Self::with_target(Target::Png(surface), size, background))
+  }
+
+  pub fn try_new_svg(size: impl Into<ISize>, background: Option<Color>) -> anyhow::Result<Canvas> {
+    let size = size.into();
+    ensure!(!size.is_empty(), "cannot create an image of {} x {} pixels", size.width, size.height);
+    // Text elements only look right on computers that have the bundled fonts installed
+    let canvas = svg::Canvas::new(Rect::from_isize(size), Flags::CONVERT_TEXT_TO_PATHS);
+    Ok(Self::with_target(Target::Svg(canvas), size, background))
+  }
+
+  fn with_target(mut target: Target, size: ISize, background: Option<Color>) -> Canvas {
     let path = Path::new();
     let mut paint = Paint::default();
     paint.set_color(Color::BLACK);
     paint.set_anti_alias(true);
     paint.set_stroke_width(1.0);
     if let Some(color) = background {
-      surface.canvas().clear(color);
+      target.canvas().clear(color);
     }
 
-    Ok(Canvas {
-      surface,
+    Canvas {
+      target,
+      size,
       path,
       paint,
       font: fonts::default_font(),
       font_collection: fonts::collection(),
-    })
+      has_emoji: false,
+    }
+  }
+
+  pub fn size(&self) -> ISize {
+    self.size
   }
 
   pub fn clear(&mut self, color: Color) {
-    self.surface.canvas().clear(color);
+    self.target.canvas().clear(color);
   }
 
   pub fn restore(&mut self) {
@@ -100,20 +136,31 @@ impl Canvas {
   }
 
   pub fn begin_path(&mut self) {
-    let new_path = Path::new();
-    self.surface.canvas().draw_path(&self.path, &self.paint);
-    let _ = mem::replace(&mut self.path, new_path);
+    self.draw_path();
   }
 
   pub fn stroke(&mut self) {
     self.paint.set_style(PaintStyle::Stroke);
-    self.surface.canvas().draw_path(&self.path, &self.paint);
-    self.path.reset();
+    self.draw_path();
   }
 
   pub fn fill(&mut self) {
     self.paint.set_style(PaintStyle::Fill);
-    self.surface.canvas().draw_path(&self.path, &self.paint);
+    self.draw_path();
+  }
+
+  /// Fills or strokes, depending on whether `fill_with` or `stroke_with` came last
+  fn draw_path(&mut self) {
+    // SVG gets an element for every path, also for empty ones
+    if !self.path.is_empty() && self.is_visible() {
+      self.target.canvas().draw_path(&self.path, &self.paint);
+    }
+    self.path.reset();
+  }
+
+  /// Skia draws a line of width 0 as thin as possible, instead of not at all
+  pub(crate) fn is_visible(&self) -> bool {
+    self.paint.style() != PaintStyle::Stroke || self.paint.stroke_width() > 0.
   }
 
   pub fn stroke_with(&mut self, width: f32, color: Color, effect: &Effect) {
@@ -131,17 +178,31 @@ impl Canvas {
   pub fn fill_with(&mut self, color: Color) {
     self.paint.set_style(PaintStyle::Fill);
     self.paint.set_color(color);
+    self.paint.set_path_effect(None);
   }
 
   pub fn text(&mut self, text: &str, origin: impl Into<Point>) {
-    self.surface.canvas().draw_str(text, origin, &self.font, &self.paint);
+    let paint = self.text_paint();
+    let mut origin = origin.into();
+    for (font, string) in fonts::runs(text, &self.font) {
+      self.has_emoji |= fonts::has_emoji(&font, &font.str_to_glyphs_vec(&string));
+      self.target.canvas().draw_str(&string, origin, &font, &paint);
+      origin.x += font.measure_str(&string, None).0;
+    }
+  }
+
+  /// Dashes are for the outline of a shape, they make letters too thin
+  fn text_paint(&self) -> Paint {
+    let mut paint = self.paint.clone();
+    paint.set_path_effect(None);
+    paint
   }
 
   pub fn paragraph(&self, text: &str, width: f32, align: TextAlign) -> Paragraph {
     let mut textstyle = TextStyle::new();
     textstyle.set_font_size(self.font.size());
     textstyle.set_font_families(&[self.font.typeface().family_name()]);
-    textstyle.set_foreground_paint(&self.paint);
+    textstyle.set_foreground_paint(&self.text_paint());
 
     let mut strutstyle = StrutStyle::new();
     strutstyle.set_font_size(self.font.size() * 1.0);
@@ -161,8 +222,13 @@ impl Canvas {
     paragraph
   }
 
-  pub fn paint_paragraph(&mut self, paragraph: &Paragraph, origin: impl Into<Point>) {
-    paragraph.paint(self.surface.canvas(), origin);
+  pub fn paint_paragraph(&mut self, paragraph: &mut Paragraph, origin: impl Into<Point>) {
+    paragraph.visit(|_, run| {
+      if let Some(run) = run {
+        self.has_emoji |= fonts::has_emoji(run.font(), run.glyphs());
+      }
+    });
+    paragraph.paint(self.target.canvas(), origin);
   }
 
   pub fn draw_paragraph(&mut self, text: &str, origin: impl Into<Point>, width: f32) -> (Vec<scalar>, scalar) {
@@ -174,13 +240,13 @@ impl Canvas {
     let mut widths: Vec<scalar> = vec![];
 
     for word in text.split_whitespace() {
-      let (word_width, _word_rect) = self.font.measure_str(word, None);
+      let word_width = fonts::measure(word, &self.font);
       if x + word_width > width {
         y += font_height;
         widths.push(x.ceil());
         x = 0.;
       }
-      self.surface.canvas().draw_str(word, (origin.x + x, origin.y + y), &self.font, &self.paint);
+      self.text(word, (origin.x + x, origin.y + y));
       x += word_width + advance;
     }
     widths.push(x.ceil());
@@ -188,15 +254,15 @@ impl Canvas {
   }
 
   pub fn rectangle(&mut self, rect: &Rect, radius: f32) {
-    self.surface.canvas().draw_round_rect(rect, radius, radius, &self.paint);
+    self.target.canvas().draw_round_rect(rect, radius, radius, &self.paint);
   }
 
   pub fn circle(&mut self, point: &Point, radius: f32) {
-    self.surface.canvas().draw_circle(*point, radius, &self.paint);
+    self.target.canvas().draw_circle(*point, radius, &self.paint);
   }
 
   pub fn ellipse(&mut self, rect: &Rect) {
-    self.surface.canvas().draw_oval(rect, &self.paint);
+    self.target.canvas().draw_oval(rect, &self.paint);
   }
 
   pub fn file(&mut self, rect: &Rect) {
@@ -205,12 +271,12 @@ impl Canvas {
     self.line_to(rect.left, rect.bottom);
     self.line_to(rect.right, rect.bottom);
     self.line_to(rect.right, rect.top + fold);
+    self.line_to(rect.right - fold, rect.top);
+    self.path.close();
+    self.path.move_to((rect.right - fold, rect.top));
     self.line_to(rect.right - fold, rect.top + fold);
-    self.line_to(rect.right - fold, rect.top);
     self.line_to(rect.right, rect.top + fold);
-    self.move_to(rect.left, rect.top);
-    self.line_to(rect.right - fold, rect.top);
-    self.stroke();
+    self.draw_path();
   }
 
   pub fn cylinder(&mut self, rect: &Rect) {
@@ -218,40 +284,54 @@ impl Canvas {
     let bottom = Rect::from_xywh(rect.left, rect.bottom - top.height(), rect.width(), top.height());
     let height = top.height() / 2.;
 
+    self.begin_path();
     self.path.arc_to(top, 180., 359., true);
-    self.path.line_to((rect.left, bottom.top + height));
-    self.path.arc_to(bottom, 180., -180., false);
-    self.path.move_to((bottom.right, bottom.top + height));
-    self.path.line_to((top.right, top.top + height));
-    self.stroke();
+    // Runs in the same direction as the top, otherwise filling leaves a hole where they overlap
+    self.path.move_to((top.right, top.top + height));
+    self.path.line_to((rect.right, bottom.top + height));
+    self.path.arc_to(bottom, 0., 180., false);
+    self.path.line_to((rect.left, top.top + height));
+    self.draw_path();
   }
 
   pub fn oval(&mut self, rect: &Rect) {
     let left = Rect::from_xywh(rect.left, rect.top, rect.height(), rect.height());
     let right = Rect::from_xywh(rect.right - rect.height(), rect.top, rect.height(), rect.height());
+    self.begin_path();
     self.path.arc_to(left, -90., -180., true);
     self.path.line_to((right.left, right.bottom));
     self.path.arc_to(right, 90., -180., false);
     self.path.close();
-    self.stroke();
+    self.draw_path();
   }
 
-  pub fn data(&mut self) -> anyhow::Result<Data> {
-    let image = self.surface.image_snapshot();
-    let mut context = self.surface.direct_context();
-    image
-      .encode(context.as_mut(), EncodedImageFormat::PNG, None)
-      .context("cannot encode the image as PNG")
+  /// The encoded image, in the format this canvas was created for
+  pub fn into_data(self) -> anyhow::Result<Data> {
+    match self.target {
+      Target::Png(mut surface) => {
+        let image = surface.image_snapshot();
+        let mut context = surface.direct_context();
+        image
+          .encode(context.as_mut(), EncodedImageFormat::PNG, None)
+          .context("cannot encode the image as PNG")
+      }
+      Target::Svg(canvas) => {
+        if self.has_emoji {
+          warn!("Emoji are missing from the image, SVG output does not support them");
+        }
+        Ok(canvas.end())
+      }
+    }
   }
 
-  pub fn write_png<P: AsRef<std::path::Path>>(&mut self, path: P) -> anyhow::Result<()> {
-    let data = self.data()?;
+  pub fn write<P: AsRef<std::path::Path>>(self, path: P) -> anyhow::Result<()> {
+    let data = self.into_data()?;
     let path = path.as_ref();
     fs::write(path, data.as_bytes()).with_context(|| format!("cannot write {}", path.display()))
   }
 
   fn canvas(&mut self) -> &skia_safe::Canvas {
-    self.surface.canvas()
+    self.target.canvas()
   }
 
   pub fn get_font_descent(&self) -> scalar {

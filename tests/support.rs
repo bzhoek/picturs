@@ -76,9 +76,9 @@ pub fn assert_canvas_from_function(canvas: Canvas, path: &Path, function_name: V
   compare_canvas(canvas, &prefix).unwrap();
 }
 
-fn compare_canvas(mut canvas: Canvas, prefix: &str) -> anyhow::Result<()> {
+fn compare_canvas(canvas: Canvas, prefix: &str) -> anyhow::Result<()> {
   let last_file = format!("{}-last.png", prefix);
-  canvas.write_png(&last_file)?;
+  canvas.write(&last_file)?;
   assert_png(prefix, &last_file, None)
 }
 
@@ -120,7 +120,7 @@ fn write_diff(path: &str, size: ISize, different: &[IPoint]) -> anyhow::Result<(
   for point in different {
     canvas.rectangle(&Rect::from_xywh(point.x as f32, point.y as f32, 1., 1.), 0.);
   }
-  canvas.write_png(path)
+  canvas.write(path)
 }
 
 /// Largest difference per color channel to still be considered equal.

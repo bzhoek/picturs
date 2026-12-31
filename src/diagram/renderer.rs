@@ -22,7 +22,8 @@ impl Renderer {
     canvas.translate(-(step - inset.x) + 0.5, -(step - inset.y) + 0.5);
     canvas.stroke_with(1.0, Color::GRAY, &Dotted);
 
-    let (width, height) = (canvas.surface.width() + step as i32, canvas.surface.height() + step as i32);
+    let size = canvas.size();
+    let (width, height) = (size.width + step as i32, size.height + step as i32);
 
     for x in (0..width).step_by(step as usize) {
       canvas.move_to(x as f32, 0.);
@@ -65,16 +66,16 @@ impl Renderer {
         Closed(ClosedAttributes { radius, thickness, effect, stroke, fill, text, location, endings, .. }, used, paragraph, shape) => {
           let used = Self::align_rect(used, *thickness);
 
+          if fill.a() > 0 {
+            canvas.fill_with(*fill);
+            Self::draw_closed(canvas, &used, *radius, shape);
+          }
           canvas.stroke_with(*thickness, *stroke, effect);
-          match shape {
-            Shape::Rectangle => canvas.rectangle(&used, *radius),
-            Shape::Circle => canvas.circle(&used.center(), used.width() / 2.),
-            Shape::Ellipse => canvas.ellipse(&used),
-            Shape::File => canvas.file(&used),
-            Shape::Oval => canvas.oval(&used),
-            Shape::Cylinder => canvas.cylinder(&used),
-            Shape::Text(paragraph, _) => Self::render_text(canvas, &used, paragraph),
-            _ => {}
+          if canvas.is_visible() {
+            Self::draw_closed(canvas, &used, *radius, shape);
+          }
+          if let Shape::Text(paragraph, _) = shape {
+            Self::render_text(canvas, &used, paragraph);
           }
 
           let connector = location.as_ref().filter(|(_, displacements, _)| !displacements.is_empty());
@@ -98,17 +99,6 @@ impl Renderer {
             canvas.stroke();
           }
 
-          canvas.fill_with(*fill);
-          match shape {
-            Shape::Rectangle => canvas.rectangle(&used, *radius),
-            Shape::Circle => canvas.circle(&used.center(), used.width() / 2.),
-            Shape::Ellipse => canvas.ellipse(&used),
-            Shape::File => canvas.file(&used),
-            Shape::Oval => canvas.oval(&used),
-            Shape::Cylinder => canvas.cylinder(&used),
-            _ => {}
-          }
-
           match shape {
             Shape::Cylinder => {
               let rect = Rect::from_xywh(used.left, used.top + used.height() / 3., used.width(), used.height() * 0.666);
@@ -122,6 +112,18 @@ impl Renderer {
         Node::Canvas(_) => {}
         Node::Grid => {}
       }
+    }
+  }
+
+  fn draw_closed(canvas: &mut Canvas, used: &Rect, radius: f32, shape: &Shape) {
+    match shape {
+      Shape::Rectangle => canvas.rectangle(used, radius),
+      Shape::Circle => canvas.circle(&used.center(), used.width() / 2.),
+      Shape::Ellipse => canvas.ellipse(used),
+      Shape::File => canvas.file(used),
+      Shape::Oval => canvas.oval(used),
+      Shape::Cylinder => canvas.cylinder(used),
+      _ => {}
     }
   }
 
@@ -173,6 +175,7 @@ impl Renderer {
   }
 
   fn render_text(canvas: &mut Canvas, used: &Rect, paragraph: &Paragraph) {
+    canvas.paint.set_style(PaintStyle::Fill);
     if paragraph.widths.len() > 1 {
       Self::render_paragraph(canvas, used, &paragraph.text);
     } else {
@@ -263,12 +266,12 @@ impl Renderer {
     if let Some(paragraph) = paragraph {
       canvas.paint.set_color(*text_color);
       canvas.paint.set_style(PaintStyle::Fill);
-      let paragraph = canvas.paragraph(&paragraph.text, used.width() - TEXT_PADDING * 2., TextAlign::Center);
+      let mut paragraph = canvas.paragraph(&paragraph.text, used.width() - TEXT_PADDING * 2., TextAlign::Center);
 
       let mut top_left = Point::from((used.left, used.top));
       top_left.offset((TEXT_PADDING, (used.height() - paragraph.height()) / 2.));
       let top_left = Self::align_point(&top_left, 1.);
-      canvas.paint_paragraph(&paragraph, top_left);
+      canvas.paint_paragraph(&mut paragraph, top_left);
     }
   }
 
