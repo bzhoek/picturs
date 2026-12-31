@@ -173,6 +173,7 @@ impl Renderer {
   }
 
   fn render_text(canvas: &mut Canvas, used: &Rect, paragraph: &Paragraph) {
+    canvas.paint.set_style(PaintStyle::Fill);
     if paragraph.widths.len() > 1 {
       Self::render_paragraph(canvas, used, &paragraph.text);
     } else {
