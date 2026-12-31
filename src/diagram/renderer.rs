@@ -12,6 +12,8 @@ use crate::diagram::types::{Caption, Ending, Endings, Length, Node, Paragraph, R
 use crate::skia::Canvas;
 use crate::skia::Effect::{Dotted, Solid};
 
+const ARROW_SIZE: f32 = 15.;
+
 pub struct Renderer {}
 
 impl Renderer {
@@ -130,6 +132,16 @@ impl Renderer {
   fn render_shape(canvas: &mut Canvas, used: &Rect, color: &Color, shape: &Shape, thickness: &f32) {
     canvas.stroke_with(*thickness, *color, &Solid);
     match shape {
+      Shape::Arc(arc, caption, endings) => {
+        if !arc.is_empty() {
+          canvas.arc(&arc.circle(), arc.start_angle.to_degrees(), arc.sweep.to_degrees());
+          // Aims the arrowhead at where the curve enters it, so that both line up
+          let (after_start, before_end) = arc.points_near_ends(ARROW_SIZE);
+          Self::draw_ending(&endings.start, &arc.start, &after_start, canvas);
+          Self::draw_ending(&endings.end, &arc.end, &before_end, canvas);
+        }
+        Self::draw_caption_in(caption, used, canvas);
+      }
       Shape::Path(points, caption) => {
         let mut iter = points.iter();
         let start = iter.next().unwrap();
@@ -295,10 +307,9 @@ impl Renderer {
   fn draw_arrow_head(canvas: &mut Canvas, p2: &Point, direction: Point) {
     let angle = direction.y.atan2(direction.x);
     let arrow = 25. * PI / 180.;
-    let size = 15.;
-    canvas.move_to(p2.x - size * (angle - arrow).cos(), p2.y - size * (angle - arrow).sin());
+    canvas.move_to(p2.x - ARROW_SIZE * (angle - arrow).cos(), p2.y - ARROW_SIZE * (angle - arrow).sin());
     canvas.line_to(p2.x, p2.y);
-    canvas.line_to(p2.x - size * (angle + arrow).cos(), p2.y - size * (angle + arrow).sin());
+    canvas.line_to(p2.x - ARROW_SIZE * (angle + arrow).cos(), p2.y - ARROW_SIZE * (angle + arrow).sin());
     canvas.fill();
   }
 

@@ -203,6 +203,38 @@ fn open_shape_points() {
 }
 
 #[test]
+fn arc_points() {
+  for (string, start, end, center) in [
+    ("arc", (0.5, 0.5), (48.5, -47.5), (0.5, -47.5)),
+    ("arc cw", (0.5, 0.5), (48.5, 48.5), (0.5, 48.5)),
+    ("down arc", (0.5, 0.5), (48.5, 48.5), (48.5, 0.5)),
+    ("down arc cw", (0.5, 0.5), (-47.5, 48.5), (-47.5, 0.5)),
+    ("arc rad 10 cw", (0.5, 0.5), (10.5, 10.5), (0.5, 10.5)),
+    ("box.a arc from a.n rad 10", (36.5, -23.5), (46.5, -33.5), (36.5, -33.5)),
+    ("arc 20 right cw", (0.5, 0.5), (20.5, 0.5), (10.5, 10.5)),
+    ("arc 20 right 20 down", (0.5, 0.5), (20.5, 20.5), (20.5, 0.5)),
+    ("arc 20 right rad 1", (0.5, 0.5), (20.5, 0.5), (10.5, 0.5)),
+    ("box.a box.b 28 right from a.e arc from a.n end b.n cw", (36.5, -23.5), (136.5, -23.5), (86.5, 26.5)),
+    ("box.a arc from a.n end a.n", (36.5, -23.5), (36.5, -23.5), (36.5, -23.5)),
+    ("arc cw rad 10 arc same", (10.5, 10.5), (20.5, 20.5), (10.5, 20.5)),
+    ("arc 10 right 10 down arc same", (10.5, 10.5), (20.5, 20.5), (20.5, 10.5)),
+  ] {
+    let diagram = create_diagram(string);
+    let Some(Node::Open(_, _, Shape::Arc(arc, ..))) = diagram.nodes.last() else { panic!("Expected arc: {string}") };
+    for (expected, actual) in [(start, arc.start), (end, arc.end), (center, arc.center)] {
+      assert!((Point::from(expected) - actual).length() < 0.01, "{string}: {expected:?} {actual:?}");
+    }
+  }
+}
+
+#[test]
+fn next_shape_starts_at_end_of_arc() {
+  assert_eq!(ltrb(48.5, -71.5, 120.5, -23.5), rect_of("arc box.b", "b"));
+  assert_eq!(ltrb(48.5, 24.5, 120.5, 72.5), rect_of("arc cw box.b", "b"));
+  assert_eq!(ltrb(0.5, 48.5, 72.5, 96.5), rect_of("arc.a cw box.b .nw at last arc.sw", "b"));
+}
+
+#[test]
 fn path_and_dot() {
   let diagram = create_diagram("box.a path 10 right 20 down to a.s dot at a.n");
   let [_, Node::Open(_, _, Shape::Path(points, _)), Node::Open(_, _, Shape::Dot(point, ..))] = &diagram.nodes[..] else {

@@ -6,6 +6,7 @@ use skia_safe::{Color, ISize, Point, Rect, Size};
 use std::ops::Add;
 use std::path::Path;
 
+use crate::diagram::arc::Arc;
 use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::bounds::Bounds;
 use crate::diagram::check::check_statement;
@@ -68,6 +69,7 @@ impl<'i> Diagram<'i> {
 
       if let Some((rect, node)) = result {
         match node {
+          Node::Open(_, _, Shape::Arc(ref arc, ..)) => cursor = arc.end,
           Node::Open(_, rect, _) => cursor = config.continuation.end.edge_point(&rect),
           _ => cursor = config.continuation.end.edge_point(&rect)
         }
@@ -90,6 +92,7 @@ impl<'i> Diagram<'i> {
       Rule::canvas => Self::canvas_from(&pair, config),
       Rule::group => Some(Self::group_from(&pair, config, index, cursor)?),
       Rule::rectangle => Some(Self::box_from(&pair, config, index, cursor)),
+      Rule::arc => Some(Self::arc_from(&pair, config, index, cursor)),
       Rule::arrow => Some(Self::arrow_from(&pair, config, index, cursor)),
       Rule::line => Some(Self::line_from(&pair, config, index, cursor)),
       Rule::sline => Some(Self::sline_from(&pair, config, index, cursor)),
@@ -237,6 +240,32 @@ impl<'i> Diagram<'i> {
       EdgeDirection::Vertical => rect.bottom += change
     }
     rect
+  }
+
+  fn arc_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
+    let mut attrs = OpenAttributes::from(pair, config);
+    attrs.copy_same(index.last_open(&ShapeName::Arc));
+
+    let start = index.point_index(attrs.source.as_ref(), &[]).unwrap_or(*cursor);
+    let end = index.point_index(attrs.target.as_ref(), &[])
+      .or_else(|| index.points_from_movements(&start, &attrs.movements).pop().filter(|_| !attrs.movements.is_empty()));
+
+    let turn = attrs.turn.unwrap_or_default();
+    let arc = match end {
+      Some(end) => Arc::between(start, end, turn, attrs.radius),
+      None => {
+        let forward = match config.continuation.direction {
+          EdgeDirection::Horizontal => Point::new(1., 0.),
+          EdgeDirection::Vertical => Point::new(0., 1.),
+        };
+        Arc::quarter(start, forward, turn, attrs.radius.unwrap_or(HEIGHT.pixels()))
+      }
+    };
+    let rect = arc.bounds();
+    index.add_open(ShapeName::Arc, &attrs, rect);
+
+    let shape = Shape::Arc(arc, attrs.caption.clone(), attrs.endings.clone());
+    (Self::used_with_caption(&attrs.caption, rect), Node::Open(attrs, rect, shape))
   }
 
   fn arrow_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {

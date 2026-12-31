@@ -8,7 +8,7 @@ sized = { number ~ "x" ~ number ~ unit? }
 
 statements = _{ comment | group | shape | font_config | unit_config | closed_config | line_config | continue_from | continuation | flow_to | move_to }
 comment = @{ ("#" | "//") ~ (!NEWLINE ~ ANY)* }
-shape = _{ dot | arrow | line | sline | rectangle | file | circle | ellipse | cylinder | oval | text | path }
+shape = _{ dot | arc | arrow | line | sline | rectangle | file | circle | ellipse | cylinder | oval | text | path }
 
 // TODO check if top is the same as right-top
 flow_cmd = _{ "flow"? ~ continuation }
@@ -57,6 +57,11 @@ path = { "path" ~ identified? ~ open_attributes }
 
 open_attributes = { open_attribute* }
 open_attribute = _{ stroke | length | source | target | abs_movement | rel_movement | caption | endings | same | route | thickness }
+
+arc = { "arc" ~ identified? ~ arc_attributes }
+arc_attributes = { arc_attribute* }
+arc_attribute = _{ turn | stroke | radius | source | target | rel_movement | caption | endings | same | thickness }
+turn = { "ccw" | "cw" }
 
 length = { ("ln" | "length") ~ size_ }
 source = { ("from" | "at") ~ object_fraction }
