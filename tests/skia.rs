@@ -5,7 +5,8 @@ mod tests {
   use crate::support::{assert_canvas, test_canvas};
   use picturs::diagram::types::{Config, Edge};
   use picturs::fonts::default_font;
-  use picturs::skia::Effect::Solid;
+  use picturs::skia::Effect::{Dashed, Solid};
+  use skia_safe::textlayout::TextAlign;
 
   static TQBF: &str = "the quick brown fox jumps over the lazy dog";
 
@@ -57,6 +58,21 @@ mod tests {
 
     assert_eq!(widths, vec!(304.0, 34.0));
     assert!((height - 39.1).abs() < 0.01, "{height}");
+  }
+
+  #[test]
+  fn text_ignores_dashes() {
+    let draw = |effect| {
+      let mut canvas = test_canvas((200, 100));
+      canvas.stroke_with(1., Color::BLACK, effect);
+      canvas.fill_with(Color::BLACK);
+      canvas.text("Caption", (10., 20.));
+      canvas.draw_paragraph("Title", (10., 30.), 100.);
+      let mut paragraph = canvas.paragraph("Box", 100., TextAlign::Left);
+      canvas.paint_paragraph(&mut paragraph, (10., 60.));
+      canvas.into_data().unwrap()
+    };
+    assert_eq!(draw(&Solid).as_bytes(), draw(&Dashed).as_bytes());
   }
 
   #[test]

@@ -176,14 +176,22 @@ impl Canvas {
   }
 
   pub fn text(&mut self, text: &str, origin: impl Into<Point>) {
-    self.target.canvas().draw_str(text, origin, &self.font, &self.paint);
+    let paint = self.text_paint();
+    self.target.canvas().draw_str(text, origin, &self.font, &paint);
+  }
+
+  /// Dashes are for the outline of a shape, they make letters too thin
+  fn text_paint(&self) -> Paint {
+    let mut paint = self.paint.clone();
+    paint.set_path_effect(None);
+    paint
   }
 
   pub fn paragraph(&self, text: &str, width: f32, align: TextAlign) -> Paragraph {
     let mut textstyle = TextStyle::new();
     textstyle.set_font_size(self.font.size());
     textstyle.set_font_families(&[self.font.typeface().family_name()]);
-    textstyle.set_foreground_paint(&self.paint);
+    textstyle.set_foreground_paint(&self.text_paint());
 
     let mut strutstyle = StrutStyle::new();
     strutstyle.set_font_size(self.font.size() * 1.0);
@@ -216,6 +224,7 @@ impl Canvas {
     let (font_height, _font_metrics) = self.font.metrics();
     let advance = font_height / 4.;
 
+    let paint = self.text_paint();
     let origin = origin.into();
     let (mut x, mut y) = (0.0, font_height);
     let mut widths: Vec<scalar> = vec![];
@@ -227,7 +236,7 @@ impl Canvas {
         widths.push(x.ceil());
         x = 0.;
       }
-      self.target.canvas().draw_str(word, (origin.x + x, origin.y + y), &self.font, &self.paint);
+      self.target.canvas().draw_str(word, (origin.x + x, origin.y + y), &self.font, &paint);
       x += word_width + advance;
     }
     widths.push(x.ceil());
