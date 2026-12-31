@@ -103,7 +103,7 @@ pub struct OpenAttributes<'a> {
   /// The first relative movement, only paths and arcs use all `movements`
   pub(crate) movement: Option<Displacement>,
   pub(crate) movements: Vec<Movement>,
-  pub(crate) stroke: Color,
+  pub(crate) stroke: Option<Color>,
   pub(crate) thickness: f32,
 }
 
@@ -111,14 +111,13 @@ impl<'a> OpenAttributes<'a> {
   pub(crate) fn from(pair: &Pair<'a, Rule>, config: &Config) -> Self {
     let mut attrs = OpenAttributes {
       length: config.line.pixels(),
-      stroke: Color::BLACK,
       thickness: 1.0,
       ..Default::default()
     };
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
         Rule::identified => attrs.id = Some(pair.into_inner().next().unwrap().as_str()),
-        Rule::open_attributes | Rule::dot_attributes | Rule::arc_attributes => attrs.read(&pair, config),
+        Rule::open_attributes | Rule::path_attributes | Rule::dot_attributes | Rule::arc_attributes => attrs.read(&pair, config),
         _ => panic!("Unexpected {:?}", pair)
       }
     });
@@ -137,7 +136,7 @@ impl<'a> OpenAttributes<'a> {
         Rule::route => self.route = true,
         Rule::source => self.source = Some(Conversion::fraction_edge_from(pair)),
         Rule::target => self.target = Some(Conversion::fraction_edge_from(pair)),
-        Rule::stroke => self.stroke = Conversion::color_from(pair).unwrap_or(self.stroke),
+        Rule::stroke => self.stroke = Conversion::color_from(pair).or(self.stroke),
         Rule::thickness => self.thickness = Conversion::thickness_from(pair),
         Rule::rel_movement | Rule::abs_movement => {
           let movement = Conversion::movement_from(pair, &config.unit);
@@ -167,6 +166,13 @@ impl<'a> OpenAttributes<'a> {
       caption.caption_edge = last.caption_edge.clone();
       caption.opaque = last.opaque;
     }
+  }
+
+  /// Leaves the caption alone, because dots around a shape each need their own alignment
+  pub(crate) fn copy_same_dot(&mut self, last: Option<&OpenAttributes>) {
+    let Some(last) = last.filter(|_| self.same) else { return };
+    self.radius = self.radius.or(last.radius);
+    self.stroke = self.stroke.or(last.stroke);
   }
 }
 
@@ -199,7 +205,7 @@ mod tests {
     assert_eq!(Some(ObjectEdge { id: "id1".into(), edge: Edge { direction: Vertical, x: 0.0, y: -0.5 } }), attrs.source);
     assert_eq!(Some(ObjectEdge { id: "id2".into(), edge: Edge { direction: Vertical, x: 0.0, y: 0.5 } }), attrs.target);
     assert!(attrs.same);
-    assert_eq!(Color::RED, attrs.stroke);
+    assert_eq!(Some(Color::RED), attrs.stroke);
     assert_eq!(3.0, attrs.thickness);
     assert_eq!(6, attrs.movements.len());
     assert!(matches!(&attrs.caption, Some(Caption { text, .. } ) if text == "jQuery 😇"));

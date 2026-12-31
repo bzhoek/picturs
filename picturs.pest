@@ -53,10 +53,14 @@ rgb = ${ "#" ~ ASCII_HEX_DIGIT{6} }
 arrow = { "arrow" ~ open_attributes }
 line = { "line" ~ identified? ~ open_attributes }
 sline = { "sline" ~ identified? ~ open_attributes }
-path = { "path" ~ identified? ~ open_attributes }
+path = { "path" ~ identified? ~ path_attributes }
 
 open_attributes = { open_attribute* }
-open_attribute = _{ stroke | length | source | target | abs_movement | rel_movement | caption | endings | same | route | thickness }
+open_attribute = _{ stroke | length | source | target | rel_movement | caption | endings | same | route | thickness }
+
+// `to` is a point along a path, so it must be tried before `target`, where it is the end
+path_attributes = { path_attribute* }
+path_attribute = _{ abs_movement | open_attribute }
 
 arc = { "arc" ~ identified? ~ arc_attributes }
 arc_attributes = { arc_attribute* }
@@ -65,7 +69,7 @@ turn = { "ccw" | "cw" }
 
 length = { ("ln" | "length") ~ size_ }
 source = { ("from" | "at") ~ object_fraction }
-target = { "end" ~ object_fraction }
+target = { ("end" | "to") ~ object_fraction }
 
 object_fraction = _{ fraction? ~ object_edge }
 fraction = ${ number ~ "/" ~ number }

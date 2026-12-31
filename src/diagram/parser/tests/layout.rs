@@ -203,6 +203,23 @@ fn open_shape_points() {
 }
 
 #[test]
+fn to_is_end_of_connection() {
+  let boxes = "box.a box.b 10 down 100 right from a.e";
+  for connection in ["line", "arrow", "sline"] {
+    for attributes in ["from a.e {} b.w", "{} b.n", "from a.s 10 down {} b.s", "from a.e {} 1/4 b.n", "from a.e {} b.n route"] {
+      let string = |keyword| format!("{boxes} {connection} {}", attributes.replace("{}", keyword));
+      assert_eq!(points_of(&string("end")), points_of(&string("to")), "{}", string("to"));
+    }
+  }
+  let string = |keyword| format!("{boxes} line from a.e {keyword} b.w line same");
+  let rects = |string: &str| create_diagram(string).nodes.iter().map(|node| match node {
+    Node::Closed(_, rect, ..) | Node::Open(_, rect, _) => *rect,
+    _ => panic!("Expected shapes"),
+  }).collect::<Vec<_>>();
+  assert_eq!(rects(&string("end")), rects(&string("to")), "same does not repeat the end");
+}
+
+#[test]
 fn arc_points() {
   for (string, start, end, center) in [
     ("arc", (0.5, 0.5), (48.5, -47.5), (0.5, -47.5)),
@@ -215,7 +232,8 @@ fn arc_points() {
     ("arc 20 right 20 down", (0.5, 0.5), (20.5, 20.5), (20.5, 0.5)),
     ("arc 20 right rad 1", (0.5, 0.5), (20.5, 0.5), (10.5, 0.5)),
     ("box.a box.b 28 right from a.e arc from a.n end b.n cw", (36.5, -23.5), (136.5, -23.5), (86.5, 26.5)),
-    ("box.a arc from a.n end a.n", (36.5, -23.5), (36.5, -23.5), (36.5, -23.5)),
+    ("box.a box.b 28 right from a.e arc from a.n to b.n cw", (36.5, -23.5), (136.5, -23.5), (86.5, 26.5)),
+    ("box.a arc from a.n end a.n",(36.5, -23.5), (36.5, -23.5), (36.5, -23.5)),
     ("arc cw rad 10 arc same", (10.5, 10.5), (20.5, 20.5), (10.5, 20.5)),
     ("arc 10 right 10 down arc same", (10.5, 10.5), (20.5, 20.5), (20.5, 10.5)),
   ] {
@@ -242,6 +260,24 @@ fn path_and_dot() {
   };
   assert_eq!([(72.5, 0.5), (82.5, 0.5), (82.5, 20.5), (36.5, 24.5)].map(Point::from).to_vec(), *points);
   assert_eq!(Point::new(36.5, -23.5), *point);
+}
+
+#[test]
+fn same_repeats_radius_and_color_of_dot() {
+  for (string, equal) in [
+    ("dot color red rad 6 dot same", "dot color red rad 6 dot color red rad 6"),
+    ("dot color red rad 6 dot same dot same", "dot color red rad 6 dot color red rad 6 dot color red rad 6"),
+    ("dot color red rad 6 dot same color blue", "dot color red rad 6 dot color blue rad 6"),
+    ("dot color red rad 6 dot same color black rad 8", "dot color red rad 6 dot color black rad 8"),
+    ("dot color red \"a\" above dot same \"b\" below", "dot color red \"a\" above dot color red \"b\" below"),
+    ("dot same", "dot"),
+  ] {
+    let dots = |string| create_diagram(string).nodes.into_iter().map(|node| match node {
+      Node::Open(attrs, rect, shape) => (attrs.stroke, rect, shape),
+      _ => panic!("Expected dots"),
+    }).collect::<Vec<_>>();
+    assert_eq!(dots(equal), dots(string), "{string}");
+  }
 }
 
 #[test]
