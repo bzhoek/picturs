@@ -22,7 +22,8 @@ impl Renderer {
     canvas.translate(-(step - inset.x) + 0.5, -(step - inset.y) + 0.5);
     canvas.stroke_with(1.0, Color::GRAY, &Dotted);
 
-    let (width, height) = (canvas.surface.width() + step as i32, canvas.surface.height() + step as i32);
+    let size = canvas.size();
+    let (width, height) = (size.width + step as i32, size.height + step as i32);
 
     for x in (0..width).step_by(step as usize) {
       canvas.move_to(x as f32, 0.);
@@ -263,12 +264,12 @@ impl Renderer {
     if let Some(paragraph) = paragraph {
       canvas.paint.set_color(*text_color);
       canvas.paint.set_style(PaintStyle::Fill);
-      let paragraph = canvas.paragraph(&paragraph.text, used.width() - TEXT_PADDING * 2., TextAlign::Center);
+      let mut paragraph = canvas.paragraph(&paragraph.text, used.width() - TEXT_PADDING * 2., TextAlign::Center);
 
       let mut top_left = Point::from((used.left, used.top));
       top_left.offset((TEXT_PADDING, (used.height() - paragraph.height()) / 2.));
       let top_left = Self::align_point(&top_left, 1.);
-      canvas.paint_paragraph(&paragraph, top_left);
+      canvas.paint_paragraph(&mut paragraph, top_left);
     }
   }
 

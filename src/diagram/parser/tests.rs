@@ -4,7 +4,7 @@ use std::ops::Mul;
 
 use pest::error::LineColLocation;
 use pest::Parser;
-use skia_safe::{Point, Rect, Size, Vector};
+use skia_safe::{Color, Point, Rect, Size, Vector};
 
 use crate::diagram::attributes::ClosedAttributes;
 use crate::diagram::conversion::Conversion;
@@ -292,6 +292,34 @@ fn image_errors() {
   let mut diagram = create_diagram("box");
   let error = diagram.shrink_to_file("/nonexistent/a.png", None).unwrap_err();
   assert_eq!("cannot write /nonexistent/a.png", error.to_string());
+}
+
+fn svg_of(string: &str, name: &str) -> String {
+  let path = std::env::temp_dir().join(format!("picturs-{}-{name}", std::process::id()));
+  create_diagram(string).shrink_to_file(&path, Some(Color::WHITE)).unwrap();
+  let svg = std::fs::read_to_string(&path).unwrap();
+  std::fs::remove_file(&path).unwrap();
+  svg
+}
+
+#[test]
+fn svg_output() {
+  let svg = svg_of("box \"Box\" color red fill lgray arrow circle dashed", "shapes.SVG");
+  assert!(svg.starts_with("<?xml"), "{svg}");
+  assert!(svg.trim_end().ends_with("</svg>"), "{svg}");
+  assert!(svg.contains("stroke=\"red\""), "{svg}");
+  assert!(svg.contains("width=\"72\" height=\"48\""), "{svg}");
+  assert!(!svg.contains("<text"), "text must be outlines: {svg}");
+  assert!(!svg.contains("d=\"\""), "empty path: {svg}");
+}
+
+#[test]
+fn svg_errors() {
+  assert!(Canvas::try_new_svg((0, 10), None).is_err());
+
+  let mut diagram = create_diagram("box");
+  let error = diagram.shrink_to_file("/nonexistent/a.svg", None).unwrap_err();
+  assert_eq!("cannot write /nonexistent/a.svg", error.to_string());
 }
 
 #[test]

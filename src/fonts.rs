@@ -1,7 +1,7 @@
 use log::warn;
 use skia_safe::font::Edging;
 use skia_safe::textlayout::{FontCollection, TypefaceFontProvider};
-use skia_safe::{Font, FontHinting, FontMgr, FontStyle, Typeface};
+use skia_safe::{Font, FontHinting, FontMgr, FontStyle, GlyphId, Typeface};
 
 pub const SANS: &str = "Liberation Sans";
 pub const MONO: &str = "Liberation Mono";
@@ -39,6 +39,14 @@ pub fn collection() -> FontCollection {
   collection
 }
 
+pub fn has_emoji(font: &Font, glyphs: &[GlyphId]) -> bool {
+  // Emoji are pictures without an outline. Spaces have no outline either, but they are empty.
+  // `Font::get_bounds` crashes in skia-safe 0.88.
+  glyphs.iter().any(|glyph| {
+    font.get_path(*glyph).is_none() && !font.measure_text(&[*glyph][..], None).1.is_empty()
+  })
+}
+
 fn typeface(family: &str) -> Typeface {
   bundled(family)
     .or_else(|| FontMgr::new().match_family_style(family, FontStyle::default()))
@@ -66,5 +74,15 @@ mod tests {
   fn uses_bundled_font() {
     assert_eq!(SANS, default_font().typeface().family_name());
     assert_eq!(MONO, font(MONO, 12.).typeface().family_name());
+  }
+
+  #[test]
+  #[cfg_attr(not(target_os = "macos"), ignore = "Emoji come from system fonts")]
+  fn emoji() {
+    let text = default_font();
+    assert!(!has_emoji(&text, &text.str_to_glyphs_vec("Two words")));
+
+    let emoji = font("Apple Color Emoji", 17.);
+    assert!(has_emoji(&emoji, &emoji.str_to_glyphs_vec("😇")));
   }
 }

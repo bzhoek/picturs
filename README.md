@@ -3,6 +3,16 @@
 * https://pikchr.org/home/doc/trunk/homepage.md
 * https://pikchr.org/home/doc/trunk/doc/grammar.md
 
+## Usage
+
+```
+picturs --input diagram.pic --output diagram.svg
+```
+
+Writes SVG when the output file ends in `.svg`, and PNG otherwise. Without `--input` it reads the diagram from stdin.
+
+Text in an SVG file is drawn as outlines, so it looks the same without the fonts installed, but it cannot be selected or searched. Emoji are left out of SVG files.
+
 ## Operation
 
 `Diagram::parse_string` -> recurses `Diagram::nodes_from` and lays them out.

@@ -14,8 +14,8 @@ mod tests {
   fn layout_lorem() {
     let mut canvas = test_canvas((420, 420));
 
-    let paragraph = canvas.paragraph(LOREM_IPSUM, 256.0, TextAlign::Left);
-    canvas.paint_paragraph(&paragraph, (16, 16));
+    let mut paragraph = canvas.paragraph(LOREM_IPSUM, 256.0, TextAlign::Left);
+    canvas.paint_paragraph(&mut paragraph, (16, 16));
     assert_canvas!(canvas);
   }
 
@@ -30,7 +30,7 @@ mod tests {
     assert_eq!(size.height, 40.);
 
     let origin = Point::new(8., 8.);
-    canvas.paint_paragraph(&paragraph, origin);
+    canvas.paint_paragraph(&mut paragraph, origin);
 
     canvas.paint.set_style(Stroke);
     let rect = Rect::from_point_and_size(origin, size);
@@ -57,10 +57,10 @@ mod tests {
   fn layout_japanese() {
     let mut canvas = test_canvas((420, 420));
 
-    let paragraph = canvas.paragraph(EMOJI_IPSUM, 320.0, TextAlign::Left);
+    let mut paragraph = canvas.paragraph(EMOJI_IPSUM, 320.0, TextAlign::Left);
     assert_eq!(paragraph.height(), 79.);
 
-    canvas.paint_paragraph(&paragraph, (16, 16));
+    canvas.paint_paragraph(&mut paragraph, (16, 16));
     assert_canvas!(canvas);
   }
 
