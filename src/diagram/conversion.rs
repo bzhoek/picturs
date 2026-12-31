@@ -163,8 +163,7 @@ impl Conversion {
         family = Self::string_from(pair);
       }
       Rule::size => {
-        let length = Conversion::length_from(pair, unit);
-        size = length.points();
+        size = Conversion::length_from(pair, unit).pixels();
       }
       _ => warn!("Unexpected rule for font {:?}", pair.as_rule())
     });

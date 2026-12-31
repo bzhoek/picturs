@@ -145,7 +145,7 @@ The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/
 | arrow     | 0.5" long                                      |
 | move      | 0.5" long                                      |
 
-An inch is 144 pixels, and text is 16 pixels high.
+An inch is 144 pixels, and text is 16 pixels high. That is the same as `set font 8pt`, because a point is 2 pixels.
 
 Lines are 2 pixels thick, `thin` is 1 pixel, `thick` 3, `thicker` 4 and `thickest` 6. These are whole pixels to keep the edges sharp. Arrowheads grow with the thickness of the line.
 
