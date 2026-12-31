@@ -5,7 +5,7 @@ use skia_safe::{Data, Font,FontHinting, FontMgr, FontStyle, GlyphId, Rect, Typef
 
 pub const SANS: &str = "Liberation Sans";
 pub const MONO: &str = "Liberation Mono";
-pub const DEFAULT_SIZE: f32 = 17.;
+pub const DEFAULT_SIZE: f32 = 16.;
 
 static BUNDLED: [(&str, &[u8]); 2] = [
   (SANS, include_bytes!("../fonts/LiberationSans-Regular.ttf")),

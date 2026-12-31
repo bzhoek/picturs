@@ -44,9 +44,10 @@ mod thickness {
   use super::*;
 
   #[test]
-  fn thick() {
-    let thickness = subject("thick");
-    assert_eq!(thickness, 3.);
+  fn whole_pixels() {
+    for (string, expected) in [("invisible", 0.), ("thin", 1.), ("normal", 2.), ("thick", 3.), ("thicker", 4.), ("thickest", 6.)] {
+      assert_eq!(expected, subject(string), "{string}");
+    }
   }
 
   fn subject(string: &str) -> f32 {

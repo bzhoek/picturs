@@ -80,6 +80,20 @@ impl Arc {
     (self.point_at(part), self.point_at(1. - part))
   }
 
+  pub fn with_offset(&self, offset: Point) -> Self {
+    Self { start: self.start + offset, end: self.end + offset, center: self.center + offset, ..self.clone() }
+  }
+
+  /// The start angle and sweep that remain after taking a length off both ends
+  pub fn shortened(&self, start: f32, end: f32) -> (f32, f32) {
+    let length = self.radius * self.sweep.abs();
+    let (start, end) = (start / length, end / length);
+    if start + end >= 1. {
+      return (self.start_angle, 0.);
+    }
+    (self.start_angle + self.sweep * start, self.sweep * (1. - start - end))
+  }
+
   pub fn is_empty(&self) -> bool {
     self.sweep == 0.
   }
@@ -155,6 +169,16 @@ mod tests {
   fn large_radius_is_flatter() {
     let arc = Arc::between(Point::new(0., 0.), Point::new(60., 0.), Clockwise, Some(50.));
     assert_rect([0., -10., 60., 0.], arc.bounds());
+  }
+
+  #[test]
+  fn shortened() {
+    let arc = Arc::quarter(Point::default(), Point::new(1., 0.), Clockwise, 10.);
+    let tenth = arc.radius * arc.sweep.abs() / 10.;
+    let (start, sweep) = arc.shortened(tenth, tenth * 2.);
+    assert!((arc.start_angle + arc.sweep * 0.1 - start).abs() < 0.001);
+    assert!((arc.sweep * 0.7 - sweep).abs() < 0.001);
+    assert_eq!(0., arc.shortened(tenth * 6., tenth * 6.).1);
   }
 
   #[test]
