@@ -152,10 +152,15 @@ impl Canvas {
   /// Fills or strokes, depending on whether `fill_with` or `stroke_with` came last
   fn draw_path(&mut self) {
     // SVG gets an element for every path, also for empty ones
-    if !self.path.is_empty() {
+    if !self.path.is_empty() && self.is_visible() {
       self.target.canvas().draw_path(&self.path, &self.paint);
-      self.path.reset();
     }
+    self.path.reset();
+  }
+
+  /// Skia draws a line of width 0 as thin as possible, instead of not at all
+  pub(crate) fn is_visible(&self) -> bool {
+    self.paint.style() != PaintStyle::Stroke || self.paint.stroke_width() > 0.
   }
 
   pub fn stroke_with(&mut self, width: f32, color: Color, effect: &Effect) {

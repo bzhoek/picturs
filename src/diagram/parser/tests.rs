@@ -314,6 +314,20 @@ fn svg_output() {
 }
 
 #[test]
+fn invisible_has_no_border() {
+  for shape in ["box", "circle", "cylinder", "ellipse", "file", "oval"] {
+    let svg = svg_of(&format!("{shape} invisible fill lgray"), &format!("invisible-{shape}.svg"));
+    assert!(svg.contains("fill=\"#CCC\""), "{svg}");
+    assert!(!svg.contains("stroke="), "{svg}");
+  }
+
+  for shape in ["line", "arrow", "sline", "path 1cm right"] {
+    let svg = svg_of(&format!("{shape} invisible"), "invisible-line.svg");
+    assert!(!svg.contains("stroke="), "{svg}");
+  }
+}
+
+#[test]
 fn svg_errors() {
   assert!(Canvas::try_new_svg((0, 10), None).is_err());
 

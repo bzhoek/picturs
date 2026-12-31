@@ -71,7 +71,9 @@ impl Renderer {
             Self::draw_closed(canvas, &used, *radius, shape);
           }
           canvas.stroke_with(*thickness, *stroke, effect);
-          Self::draw_closed(canvas, &used, *radius, shape);
+          if canvas.is_visible() {
+            Self::draw_closed(canvas, &used, *radius, shape);
+          }
           if let Shape::Text(paragraph, _) = shape {
             Self::render_text(canvas, &used, paragraph);
           }
