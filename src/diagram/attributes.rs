@@ -1,7 +1,7 @@
 use crate::diagram::arc::Turn;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::parser::Rule;
-use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, Movement, ObjectEdge, Radius, ShapeConfig};
+use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, Movement, ObjectEdge, Radius, ShapeConfig, THICKNESS};
 use crate::skia::Effect;
 use pest::iterators::Pair;
 use skia_safe::{Color, Size};
@@ -36,7 +36,7 @@ impl<'a> ClosedAttributes<'a> {
       stroke: shape.stroke,
       fill: Color::TRANSPARENT,
       text: Color::BLACK,
-      thickness: 1.0,
+      thickness: THICKNESS,
       effect: shape.effect,
       ..Default::default()
     };
@@ -111,7 +111,7 @@ impl<'a> OpenAttributes<'a> {
   pub(crate) fn from(pair: &Pair<'a, Rule>, config: &Config) -> Self {
     let mut attrs = OpenAttributes {
       length: config.line.pixels(),
-      thickness: 1.0,
+      thickness: THICKNESS,
       ..Default::default()
     };
     pair.clone().into_inner().for_each(|pair| {
@@ -182,7 +182,7 @@ mod tests {
   use crate::diagram::conversion::Conversion;
   use crate::diagram::parser::Rule;
   use crate::diagram::types::EdgeDirection::Vertical;
-  use crate::diagram::types::{Caption, Config, Edge, Ending, Endings, ObjectEdge};
+  use crate::diagram::types::{Caption, Config, Edge, Ending, Endings, Length, ObjectEdge, Unit, THICKNESS};
   use skia_safe::Color;
 
   fn attrs_from(string: &str, config: Option<Config>) -> OpenAttributes<'_> {
@@ -201,12 +201,12 @@ mod tests {
     let attrs = attrs_from(string, None);
     assert_eq!(Some("ui13"), attrs.id);
     assert_eq!(Endings { start: Ending::Arrow, end: Ending::Arrow }, attrs.endings);
-    assert_eq!(75.59055, attrs.length);
+    assert_eq!(Length::new(2., Unit::Cm).pixels(), attrs.length);
     assert_eq!(Some(ObjectEdge { id: "id1".into(), edge: Edge { direction: Vertical, x: 0.0, y: -0.5 } }), attrs.source);
     assert_eq!(Some(ObjectEdge { id: "id2".into(), edge: Edge { direction: Vertical, x: 0.0, y: 0.5 } }), attrs.target);
     assert!(attrs.same);
     assert_eq!(Some(Color::from(0xFFE03131)), attrs.stroke);
-    assert_eq!(3.0, attrs.thickness);
+    assert_eq!(THICKNESS * 1.5, attrs.thickness);
     assert_eq!(6, attrs.movements.len());
     assert!(matches!(&attrs.caption, Some(Caption { text, .. } ) if text == "jQuery 😇"));
     assert_eq!("jQuery 😇", attrs.caption.unwrap().text);

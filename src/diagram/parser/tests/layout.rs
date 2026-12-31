@@ -1,5 +1,5 @@
 //! Expected coordinates are in pixels and follow from the cursor starting at (0.5, 0.5)
-//! and a default shape of 72 x 48.
+//! and a default shape of 108 x 72.
 
 use skia_safe::{Point, Rect};
 
@@ -7,7 +7,7 @@ use super::{find_closed, find_points};
 use crate::diagram::create_diagram;
 use crate::diagram::types::{Config, Edge, Node, Shape};
 
-const BOXED: [&str; 4] = ["box", "cylinder", "ellipse", "oval"];
+const BOXED: [&str; 3] = ["box", "cylinder", "ellipse"];
 const CLOSED: [&str; 6] = ["box", "circle", "cylinder", "ellipse", "file", "oval"];
 
 fn ltrb(left: f32, top: f32, right: f32, bottom: f32) -> Rect {
@@ -25,10 +25,11 @@ fn points_of(string: &str) -> Vec<(f32, f32)> {
 #[test]
 fn default_size() {
   for shape in BOXED {
-    assert_eq!(ltrb(0.5, -23.5, 72.5, 24.5), rect_of(&format!("{shape}.a"), "a"), "{shape}");
+    assert_eq!(ltrb(0.5, -35.5, 108.5, 36.5), rect_of(&format!("{shape}.a"), "a"), "{shape}");
   }
-  assert_eq!(ltrb(0.5, -23.5, 48.5, 24.5), rect_of("circle.a", "a"));
-  assert_eq!(ltrb(0.5, -35.5, 48.5, 36.5), rect_of("file.a", "a"));
+  assert_eq!(ltrb(0.5, -35.5, 144.5, 36.5), rect_of("oval.a", "a"));
+  assert_eq!(ltrb(0.5, -35.5, 72.5, 36.5), rect_of("circle.a", "a"));
+  assert_eq!(ltrb(0.5, -53.5, 72.5, 54.5), rect_of("file.a", "a"));
 }
 
 #[test]
@@ -42,12 +43,12 @@ fn explicit_size() {
 #[test]
 fn next_shape_continues_at_edge() {
   for (direction, first, second) in [
-    ("right", ltrb(0.5, -23.5, 72.5, 24.5), ltrb(72.5, -23.5, 144.5, 24.5)),
-    ("down", ltrb(-35.5, 0.5, 36.5, 48.5), ltrb(-35.5, 48.5, 36.5, 96.5)),
-    ("left", ltrb(0.5, 0.5, 72.5, 48.5), ltrb(0.5, 48.5, 72.5, 96.5)),
-    ("continue from down-left", ltrb(0.5, 0.5, 72.5, 48.5), ltrb(0.5, 48.5, 72.5, 96.5)),
-    ("top", ltrb(0.5, 0.5, 72.5, 48.5), ltrb(72.5, 0.5, 144.5, 48.5)),
-    ("continue from right-top", ltrb(0.5, 0.5, 72.5, 48.5), ltrb(72.5, 0.5, 144.5, 48.5)),
+    ("right", ltrb(0.5, -35.5, 108.5, 36.5), ltrb(108.5, -35.5, 216.5, 36.5)),
+    ("down", ltrb(-53.5, 0.5, 54.5, 72.5), ltrb(-53.5, 72.5, 54.5, 144.5)),
+    ("left", ltrb(0.5, 0.5, 108.5, 72.5), ltrb(0.5, 72.5, 108.5, 144.5)),
+    ("continue from down-left", ltrb(0.5, 0.5, 108.5, 72.5), ltrb(0.5, 72.5, 108.5, 144.5)),
+    ("top", ltrb(0.5, 0.5, 108.5, 72.5), ltrb(108.5, 0.5, 216.5, 72.5)),
+    ("continue from right-top", ltrb(0.5, 0.5, 108.5, 72.5), ltrb(108.5, 0.5, 216.5, 72.5)),
   ] {
     for shape in BOXED {
       let string = format!("{direction} {shape}.a {shape}.b");
@@ -61,15 +62,15 @@ fn next_shape_continues_at_edge() {
 fn location_from_edge() {
   for shape in CLOSED {
     for (location, edge, point) in [
-      ("10 right from a.e", "w", (82.5, 0.5)),
-      ("10 down from a.s", "n", (36.5, 34.5)),
+      ("10 right from a.e", "w", (118.5, 0.5)),
+      ("10 down from a.s", "n", (54.5, 46.5)),
       ("10 left from a.w", "e", (-9.5, 0.5)),
-      ("10px up from a.n","s", (36.5, -33.5)),
-      (".nw 10 right from a.ne", "nw", (82.5, -23.5)),
-      (".nw 10 right 20 down from a.ne", "nw", (82.5, -3.5)),
-      ("10 right last box","w", (82.5, 0.5)),
-      ("10 right", "w", (82.5, 0.5)),
-      (".c at last box", "c", (36.5, 0.5)),
+      ("10px up from a.n","s", (54.5, -45.5)),
+      (".nw 10 right from a.ne", "nw", (118.5, -35.5)),
+      (".nw 10 right 20 down from a.ne", "nw", (118.5, -15.5)),
+      ("10 right last box","w", (118.5, 0.5)),
+      ("10 right", "w", (118.5, 0.5)),
+      (".c at last box", "c", (54.5, 0.5)),
     ] {
       let string = format!("box.a {shape}.b {location}");
       let actual = Edge::from(edge).edge_point(&rect_of(&string, "b"));
@@ -81,10 +82,10 @@ fn location_from_edge() {
 #[test]
 fn location_of_group() {
   for (location, group) in [
-    ("10 right from a.e", ltrb(82.5, -31.5, 170.5, 32.5)),
-    ("10 down from a.s", ltrb(-7.5, 34.5, 80.5, 98.5)),
-    (".nw 10 right from a.ne", ltrb(82.5, -23.5, 170.5, 40.5)),
-    ("10 down", ltrb(-7.5, 34.5, 80.5, 98.5)),
+    ("10 right from a.e", ltrb(118.5, -43.5, 242.5, 44.5)),
+    ("10 down from a.s", ltrb(-7.5, 46.5, 116.5, 134.5)),
+    (".nw 10 right from a.ne", ltrb(118.5, -35.5, 242.5, 52.5)),
+    ("10 down", ltrb(-7.5, 46.5, 116.5, 134.5)),
   ] {
     let string = format!("box.a group.g pd 8 {location} {{ box.b }}");
     assert_eq!(group, rect_of(&string, "g"), "{string}");
@@ -95,18 +96,22 @@ fn location_of_group() {
 #[test]
 fn offset_of_first_shape_is_ignored() {
   for shape in BOXED {
-    assert_eq!(ltrb(-35.5, 0.5, 36.5, 48.5), rect_of(&format!("down {shape}.a 10 right"), "a"), "{shape}");
+    assert_eq!(ltrb(-53.5, 0.5, 54.5, 72.5), rect_of(&format!("down {shape}.a 10 right"), "a"), "{shape}");
   }
 }
 
 #[test]
 fn factor_of_default_size() {
-  for shape in BOXED {
+  for (shape, size) in [
+    ("box", (216., 216.)),
+    ("cylinder", (216., 216.)),
+    ("ellipse", (216., 216.)),
+    ("file", (144., 324.)),
+    ("oval", (288., 216.)),
+  ] {
     let rect = rect_of(&format!("{shape}.a wd 2u ht 3u"), "a");
-    assert_eq!((144., 144.), (rect.width(), rect.height()), "{shape}");
+    assert_eq!(size, (rect.width(), rect.height()), "{shape}");
   }
-  let rect = rect_of("file.a wd 2u ht 3u", "a");
-  assert_eq!((96., 216.), (rect.width(), rect.height()));
 }
 
 #[test]
@@ -123,8 +128,8 @@ fn number_without_unit_before_keyword() {
 #[test]
 fn text_grows_height_from_center() {
   let line = Config::default().font.metrics().0;
-  for shape in BOXED {
-    let rect = rect_of(&format!("{shape}.a wd 40 \"aaa bbb ccc ddd\""), "a");
+  for shape in ["box", "cylinder", "ellipse", "oval"] {
+    let rect = rect_of(&format!("{shape}.a wd 40\"aaa bbb ccc ddd\""), "a");
     assert_eq!((40., 4. * line), (rect.width(), rect.height()), "{shape}");
     assert_eq!(0.5, rect.center_y(), "{shape}");
   }
@@ -135,7 +140,7 @@ fn text_grows_height_from_center() {
 #[test]
 fn text_size() {
   let line = Config::default().font.metrics().0;
-  for (string, width, lines) in [("text.a \"a\"", 72., 1.), ("text.a \"aaa bbb ccc ddd\" wd 40", 40., 4.)] {
+  for (string, width, lines) in [("text.a \"a\"", 108., 1.), ("text.a \"aaa bbb ccc ddd\" wd 40", 40., 4.)] {
     let rect = rect_of(string, "a");
     assert_eq!((0.5, 0.5), (rect.left, rect.center_y()), "{string}");
     assert_eq!((width, lines * line + 8.), (rect.width(), rect.height()), "{string}");
@@ -154,33 +159,33 @@ fn same_repeats_size() {
 #[test]
 fn space_shrinks_box_in_direction() {
   let string = "box.a sp 8 box.b";
-  assert_eq!(ltrb(0.5, -23.5, 64.5, 24.5), rect_of(string, "a"));
-  assert_eq!(72.5, rect_of(string, "b").left);
+  assert_eq!(ltrb(0.5, -35.5, 100.5, 36.5), rect_of(string, "a"));
+  assert_eq!(108.5, rect_of(string, "b").left);
 
   let string = "down box.a sp 8 box.b";
-  assert_eq!(ltrb(-35.5, 0.5, 36.5, 40.5), rect_of(string, "a"));
-  assert_eq!(48.5, rect_of(string, "b").top);
+  assert_eq!(ltrb(-53.5, 0.5, 54.5, 64.5), rect_of(string, "a"));
+  assert_eq!(72.5, rect_of(string, "b").top);
 }
 
 #[test]
 fn padding_moves_next_box() {
   let string = "box.a pd 8 box.b";
-  assert_eq!(ltrb(0.5, -27.5, 72.5, 28.5), rect_of(string, "a"));
-  assert_eq!(ltrb(80.5, -23.5, 152.5, 24.5), rect_of(string, "b"));
+  assert_eq!(ltrb(0.5, -39.5, 108.5, 40.5), rect_of(string, "a"));
+  assert_eq!(ltrb(116.5, -35.5, 224.5, 36.5), rect_of(string, "b"));
 }
 
 #[test]
 fn group_surrounds_children() {
-  assert_eq!(ltrb(0.5, -23.5, 144.5, 24.5), rect_of("group.g { box box }", "g"));
-  assert_eq!(ltrb(0.5, -47.5, 72.5, 48.5), rect_of("group.g { down box box }", "g"));
+  assert_eq!(ltrb(0.5, -35.5, 216.5, 36.5), rect_of("group.g { box box }", "g"));
+  assert_eq!(ltrb(0.5, -71.5, 108.5, 72.5), rect_of("group.g { down box box }", "g"));
 
   let string = "group.g pd 8 { box.a } box.b";
-  assert_eq!(ltrb(0.5, -31.5, 88.5, 32.5), rect_of(string, "g"));
-  assert_eq!(ltrb(8.5, -23.5, 80.5, 24.5), rect_of(string, "a"));
-  assert_eq!(ltrb(88.5, -23.5, 160.5, 24.5), rect_of(string, "b"));
+  assert_eq!(ltrb(0.5, -43.5, 124.5, 44.5), rect_of(string, "g"));
+  assert_eq!(ltrb(8.5, -35.5, 116.5, 36.5), rect_of(string, "a"));
+  assert_eq!(ltrb(124.5, -35.5, 232.5, 36.5), rect_of(string, "b"));
 
   let string = "box.a group.g 10 right from a.e { box.b }";
-  assert_eq!(ltrb(82.5, -23.5, 154.5, 24.5), rect_of(string, "g"));
+  assert_eq!(ltrb(118.5, -35.5, 226.5, 36.5), rect_of(string, "g"));
   assert_eq!(rect_of(string, "g"), rect_of(string, "b"));
 }
 
@@ -191,12 +196,12 @@ fn open_shape_points() {
     ("down arrow", vec![(0.5, 0.5), (0.5, 72.5)]),
     ("set line ln 10 line", vec![(0.5, 0.5), (10.5, 0.5)]),
     ("line ln 20", vec![(0.5, 0.5), (20.5, 0.5)]),
-    ("box line 10 down", vec![(72.5, 0.5), (72.5, 10.5)]),
-    ("box.a line from a.s 10 left", vec![(36.5, 24.5), (26.5, 24.5)]),
-    ("box.a line from 1/4 a.s 10 down", vec![(18.5, 24.5), (18.5, 34.5)]),
-    ("box.a box.b 20 right from a.e line from a.e end b.w", vec![(72.5, 0.5), (92.5, 0.5)]),
-    ("box.a box.b 20 right from a.e sline from a.s end b.s", vec![(36.5, 24.5), (128.5, 24.5)]),
-    ("box.a box.b 10 down 100 right from a.e arrow from a.e end b.n route", vec![(72.5, 0.5), (172.5, 0.5), (172.5, 10.5)]),
+    ("box line 10 down", vec![(108.5, 0.5), (108.5, 10.5)]),
+    ("box.a line from a.s 10 left", vec![(54.5, 36.5), (44.5, 36.5)]),
+    ("box.a line from 1/4 a.s 10 down", vec![(27.5, 36.5), (27.5, 46.5)]),
+    ("box.a box.b 20 right from a.e line from a.e end b.w", vec![(108.5, 0.5), (128.5, 0.5)]),
+    ("box.a box.b 20 right from a.e sline from a.s end b.s", vec![(54.5, 36.5), (182.5, 36.5)]),
+    ("box.a box.b 10 down 100 right from a.e arrow from a.e end b.n route", vec![(108.5, 0.5), (208.5, 0.5), (208.5, 10.5)]),
   ] {
     assert_eq!(points, points_of(string), "{string}");
   }
@@ -222,18 +227,18 @@ fn to_is_end_of_connection() {
 #[test]
 fn arc_points() {
   for (string, start, end, center) in [
-    ("arc", (0.5, 0.5), (48.5, -47.5), (0.5, -47.5)),
-    ("arc cw", (0.5, 0.5), (48.5, 48.5), (0.5, 48.5)),
-    ("down arc", (0.5, 0.5), (48.5, 48.5), (48.5, 0.5)),
-    ("down arc cw", (0.5, 0.5), (-47.5, 48.5), (-47.5, 0.5)),
+    ("arc", (0.5, 0.5), (36.5, -35.5), (0.5, -35.5)),
+    ("arc cw", (0.5, 0.5), (36.5, 36.5), (0.5, 36.5)),
+    ("down arc", (0.5, 0.5), (36.5, 36.5), (36.5, 0.5)),
+    ("down arc cw", (0.5, 0.5), (-35.5, 36.5), (-35.5, 0.5)),
     ("arc rad 10 cw", (0.5, 0.5), (10.5, 10.5), (0.5, 10.5)),
-    ("box.a arc from a.n rad 10", (36.5, -23.5), (46.5, -33.5), (36.5, -33.5)),
+    ("box.a arc from a.n rad 10", (54.5, -35.5), (64.5, -45.5), (54.5, -45.5)),
     ("arc 20 right cw", (0.5, 0.5), (20.5, 0.5), (10.5, 10.5)),
     ("arc 20 right 20 down", (0.5, 0.5), (20.5, 20.5), (20.5, 0.5)),
     ("arc 20 right rad 1", (0.5, 0.5), (20.5, 0.5), (10.5, 0.5)),
-    ("box.a box.b 28 right from a.e arc from a.n end b.n cw", (36.5, -23.5), (136.5, -23.5), (86.5, 26.5)),
-    ("box.a box.b 28 right from a.e arc from a.n to b.n cw", (36.5, -23.5), (136.5, -23.5), (86.5, 26.5)),
-    ("box.a arc from a.n end a.n",(36.5, -23.5), (36.5, -23.5), (36.5, -23.5)),
+    ("box.a box.b 28 right from a.e arc from a.n end b.n cw", (54.5, -35.5), (190.5, -35.5), (122.5, 32.5)),
+    ("box.a box.b 28 right from a.e arc from a.n to b.n cw", (54.5, -35.5), (190.5, -35.5), (122.5, 32.5)),
+    ("box.a arc from a.n end a.n",(54.5, -35.5), (54.5, -35.5), (54.5, -35.5)),
     ("arc cw rad 10 arc same", (10.5, 10.5), (20.5, 20.5), (10.5, 20.5)),
     ("arc 10 right 10 down arc same", (10.5, 10.5), (20.5, 20.5), (20.5, 10.5)),
   ] {
@@ -247,9 +252,9 @@ fn arc_points() {
 
 #[test]
 fn next_shape_starts_at_end_of_arc() {
-  assert_eq!(ltrb(48.5, -71.5, 120.5, -23.5), rect_of("arc box.b", "b"));
-  assert_eq!(ltrb(48.5, 24.5, 120.5, 72.5), rect_of("arc cw box.b", "b"));
-  assert_eq!(ltrb(0.5, 48.5, 72.5, 96.5), rect_of("arc.a cw box.b .nw at last arc.sw", "b"));
+  assert_eq!(ltrb(36.5, -71.5, 144.5, 0.5), rect_of("arc box.b", "b"));
+  assert_eq!(ltrb(36.5, 0.5, 144.5, 72.5), rect_of("arc cw box.b", "b"));
+  assert_eq!(ltrb(0.5, 36.5, 108.5, 108.5),rect_of("arc.a cw box.b .nw at last arc.sw", "b"));
 }
 
 #[test]
@@ -258,8 +263,8 @@ fn path_and_dot() {
   let [_, Node::Open(_, _, Shape::Path(points, _)), Node::Open(_, _, Shape::Dot(point, ..))] = &diagram.nodes[..] else {
     panic!("Expected path and dot")
   };
-  assert_eq!([(72.5, 0.5), (82.5, 0.5), (82.5, 20.5), (36.5, 24.5)].map(Point::from).to_vec(), *points);
-  assert_eq!(Point::new(36.5, -23.5), *point);
+  assert_eq!([(108.5, 0.5), (118.5, 0.5), (118.5, 20.5), (54.5, 36.5)].map(Point::from).to_vec(), *points);
+  assert_eq!(Point::new(54.5, -35.5), *point);
 }
 
 #[test]
@@ -282,7 +287,7 @@ fn same_repeats_radius_and_color_of_dot() {
 
 #[test]
 fn move_and_flow_leave_space() {
-  assert_eq!(120.5, rect_of("box move box.b", "b").left);
-  assert_eq!(82.5, rect_of("box flow 10 box.b", "b").left);
-  assert_eq!(58.5, rect_of("down box flow 10 box.b", "b").top);
+  assert_eq!(180.5, rect_of("box move box.b", "b").left);
+  assert_eq!(118.5, rect_of("box flow 10 box.b", "b").left);
+  assert_eq!(82.5,rect_of("down box flow 10 box.b", "b").top);
 }

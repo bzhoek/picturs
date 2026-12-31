@@ -200,12 +200,18 @@ impl Config {
     Self {
       group: ShapeConfig::stroke(Color::TRANSPARENT),
       continuation: flow,
-      dot: Length::new(4., Unit::Px),
+      dot: DOT_RADIUS,
       circle: ShapeConfig::default(),
-      cylinder: ShapeConfig::default(),
+      cylinder: ShapeConfig {
+        radius: CYLINDER_RADIUS.pixels(),
+        ..Default::default()
+      },
       ellipse: ShapeConfig::default(),
-      line: WIDTH,
-      oval: ShapeConfig::default(),
+      line: LINE,
+      oval: ShapeConfig {
+        width: OVAL_WIDTH.pixels(),
+        ..Default::default()
+      },
       rectangle: ShapeConfig::default(),
       text: ShapeConfig::default(),
       unit: Unit::default(),
@@ -213,7 +219,7 @@ impl Config {
         padding: 8.0,
         width: HEIGHT.pixels(),
         height: WIDTH.pixels(),
-        radius: 8.0,
+        radius: FILE_FOLD.pixels(),
         space: 0.0,
         stroke: Color::BLACK,
         effect: Effect::default(),
@@ -504,9 +510,21 @@ impl From<&str> for Unit {
   }
 }
 
-pub const PPI: f32 = 96.;
+// The defaults come from Pikchr, which also draws an inch as 144 pixels and text at 16 pixels.
+// At 96 pixels per inch that text would be too large for the shapes.
+pub const PPI: f32 = 144.;
 pub const WIDTH: Length = Length { length: 0.75, unit: Unit::In };
 pub const HEIGHT: Length = Length { length: 0.5, unit: Unit::In };
+pub const OVAL_WIDTH: Length = Length { length: 1., unit: Unit::In };
+pub const CYLINDER_RADIUS: Length = Length { length: 0.075, unit: Unit::In };
+pub const FILE_FOLD: Length = Length { length: 0.15, unit: Unit::In };
+pub const LINE: Length = Length { length: 0.5, unit: Unit::In };
+pub const ARC_RADIUS: Length = Length { length: 0.25, unit: Unit::In };
+// These are 0.015in and 0.05in in Pikchr, but parts of a pixel make the edges blurry
+pub const THICKNESS: Thickness = 2.;
+pub const DASH: f32 = 7.;
+// Pikchr also strokes the outline of a dot, which adds half the thickness to its radius
+pub const DOT_RADIUS: Length = Length { length: THICKNESS * 1.5, unit: Unit::Px };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Length {

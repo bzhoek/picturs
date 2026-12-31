@@ -13,21 +13,21 @@ mod tests {
   #[test]
   fn typeface() {
     let (height, _metrics) = default_font().metrics();
-    assert!((height - 19.55).abs() < 0.01, "{height}");
+    assert!((height - 18.4).abs() < 0.01, "{height}");
   }
 
   #[test]
   fn measure_str() {
     let config = Config::default();
     let bounds = config.measure_string(TQBF);
-    assert_eq!(Rect::new(0., -15.4, 330.7, 3.6), bounds);
+    assert_eq!(Rect::new(0., -14.5, 311.3, 3.4), bounds);
   }
 
   #[test]
   fn measure_whitespace_str() {
     let config = Config::default();
     let bounds = config.measure_string(" TQBF ");
-    assert_eq!(Rect::new(0., -15.4, 54.8, 3.6), bounds);
+    assert_eq!(Rect::new(0., -14.5, 51.6, 3.4), bounds);
   }
 
   #[test]
@@ -40,7 +40,7 @@ mod tests {
     let center = rect.center();
     let topleft = center + offset;
 
-    assert_eq!(Point::from((28.95, 40.5)), topleft);
+    assert_eq!(Point::from((29.9, 41.05)), topleft);
   }
 
   #[test]
@@ -50,14 +50,14 @@ mod tests {
     assert!(canvas.paint.is_anti_alias());
     canvas.paint.set_style(PaintStyle::Stroke);
     // canvas.paint.set_stroke_width(0.);
-    canvas.rectangle(&Rect::from_xywh(0.5, 0.5, 320., 240.), 0.);
+    canvas.rectangle(&Rect::from_xywh(0.5, 0.5, 300., 240.), 0.);
 
     canvas.paint.set_style(PaintStyle::Fill);
-    let (widths, height) = canvas.draw_paragraph(TQBF, (40, 40), 320.);
+    let (widths, height) = canvas.draw_paragraph(TQBF, (40, 40), 300.);
     assert_canvas!(canvas);
 
-    assert_eq!(widths, vec!(304.0, 34.0));
-    assert!((height - 39.1).abs() < 0.01, "{height}");
+    assert_eq!(widths, vec!(286.0, 32.0));
+    assert!((height - 36.8).abs() < 0.01, "{height}");
   }
 
   #[test]

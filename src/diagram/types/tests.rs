@@ -126,9 +126,9 @@ mod length {
 
   #[test]
   fn pixels() {
-    for (length, unit) in [(1., Unit::In), (6., Unit::Pc), (2.54, Unit::Cm), (25.4, Unit::Mm), (96., Unit::Px), (72., Unit::Pt)] {
+    for (length, unit) in [(1., Unit::In), (6., Unit::Pc), (2.54, Unit::Cm), (25.4, Unit::Mm), (144., Unit::Px), (72., Unit::Pt)] {
       let pixels = Length::new(length, unit).pixels();
-      assert!((pixels - 96.).abs() < 0.01, "{length} {unit:?} is {pixels}px");
+      assert!((pixels - 144.).abs() < 0.01, "{length} {unit:?} is {pixels}px");
     }
   }
 

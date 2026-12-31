@@ -55,7 +55,7 @@ An `arc` is a part of a circle. It turns left, or right with `cw`:
 
 ```
 arc                                 # quarter circle from the cursor
-arc cw rad 1cm                      # turns right, radius is 0.5in by default
+arc cw rad 1cm                      # turns right, radius is 0.25in by default
 arc from a.n end b.n cw             # quarter circle between two shapes
 arc from a.n end b.n cw rad 5cm     # same, but flatter
 arc 3cm right cw -> "next" above    # end point relative to the start
@@ -130,17 +130,24 @@ Containers are always positioned relative to their top-left corner, because thei
 
 ### Sizes
 
-The defaults sizes are the same as GNU PIC:
+The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/doc/userman.md):
 
-| Shape   | Size                    |
-|---------|-------------------------|
-| box     | 0.75" wide by 0.5" high |
-| ellipse | 0.75" wide by 0.5" high |
-| oval    | 0.75" wide by 0.5" high |
-| circle  | 0.5" diameter           |
-| arc     | 0.5" radius             |
-| line    | 0.5" long               |
-| arrow   | 0.5" long               |
+| Shape     | Size                                           |
+|-----------|------------------------------------------------|
+| box       | 0.75" wide by 0.5" high                        |
+| cylinder  | 0.75" wide by 0.5" high, 0.075" radius         |
+| ellipse   | 0.75" wide by 0.5" high                        |
+| oval      | 1" wide by 0.5" high                           |
+| file      | 0.5" wide by 0.75" high, 0.15" fold (`radius`) |
+| circle    | 0.5" diameter                                  |
+| arc       | 0.25" radius                                   |
+| line      | 0.5" long                                      |
+| arrow     | 0.5" long                                      |
+| move      | 0.5" long                                      |
+
+An inch is 144 pixels, and text is 16 pixels high.
+
+Lines are 2 pixels thick, `thin` is 1 pixel, `thick` 3, `thicker` 4 and `thickest` 6. These are whole pixels to keep the edges sharp. Arrowheads grow with the thickness of the line.
 
 ### Colors
 

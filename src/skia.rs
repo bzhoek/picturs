@@ -6,6 +6,7 @@ use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle,
 use skia_safe::svg::canvas::Flags;
 use skia_safe::textlayout::{FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, StrutStyle, TextAlign, TextStyle};
 
+use crate::diagram::types::DASH;
 use crate::fonts;
 
 pub static A5: (i32, i32) = (798, 562);
@@ -167,9 +168,11 @@ impl Canvas {
     self.paint.set_style(PaintStyle::Stroke);
     self.paint.set_stroke_width(width);
     self.paint.set_color(color);
+    // Lines with an odd width start in the middle of a pixel, but dashes have to end on a whole one
+    let phase = if width % 2. == 1. { 0.5 } else { 0. };
     let effect = match effect {
-      Effect::Dashed => PathEffect::dash(&[10., 10.], 0.),
-      Effect::Dotted => PathEffect::dash(&[2., 4.], 0.),
+      Effect::Dashed => PathEffect::dash(&[DASH, DASH], phase),
+      Effect::Dotted => PathEffect::dash(&[width.max(2.), DASH], phase),
       Effect::Solid => None
     };
     self.paint.set_path_effect(effect);
@@ -272,8 +275,9 @@ impl Canvas {
     self.stroke();
   }
 
-  pub fn file(&mut self, rect: &Rect) {
-    let fold = 16.;
+  pub fn file(&mut self, rect: &Rect, fold: f32) {
+    let half = rect.width().min(rect.height()) / 2.;
+    let fold = fold.min(half).max(half / 4.).round();
     self.move_to(rect.left, rect.top);
     self.line_to(rect.left, rect.bottom);
     self.line_to(rect.right, rect.bottom);
@@ -286,10 +290,11 @@ impl Canvas {
     self.draw_path();
   }
 
-  pub fn cylinder(&mut self, rect: &Rect) {
-    let top = Rect::from_xywh(rect.left, rect.top, rect.width(), rect.height() / 3.);
+  /// The ellipse at the top is twice as high as `radius`
+  pub fn cylinder(&mut self, rect: &Rect, radius: f32) {
+    let height = radius.min(rect.height() / 2.);
+    let top = Rect::from_xywh(rect.left, rect.top, rect.width(), height * 2.);
     let bottom = Rect::from_xywh(rect.left, rect.bottom - top.height(), rect.width(), top.height());
-    let height = top.height() / 2.;
 
     self.begin_path();
     self.path.arc_to(top, 180., 359., true);

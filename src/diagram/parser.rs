@@ -14,7 +14,7 @@ use crate::diagram::conversion::Conversion;
 use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, BLOCK_PADDING, HEIGHT};
+use crate::diagram::types::{Caption, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, ARC_RADIUS, BLOCK_PADDING, HEIGHT, THICKNESS};
 use crate::skia::Canvas;
 
 #[cfg(test)]
@@ -258,7 +258,7 @@ impl<'i> Diagram<'i> {
           EdgeDirection::Horizontal => Point::new(1., 0.),
           EdgeDirection::Vertical => Point::new(0., 1.),
         };
-        Arc::quarter(start, forward, turn, attrs.radius.unwrap_or(HEIGHT.pixels()))
+        Arc::quarter(start, forward, turn, attrs.radius.unwrap_or(ARC_RADIUS.pixels()))
       }
     };
     let rect = arc.bounds();
@@ -380,7 +380,7 @@ impl<'i> Diagram<'i> {
       stroke: Color::BLACK,
       fill: Color::TRANSPARENT,
       text: Color::BLACK,
-      thickness: 1.,
+      thickness: THICKNESS,
       ..Default::default()
     };
     (used, Node::Closed(attrs, used, None, shape))

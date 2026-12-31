@@ -8,7 +8,7 @@ use skia_safe::{Color, Font, Size};
 use crate::diagram::index::ShapeName;
 use crate::diagram::parser::{DiagramParser, Rule};
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, Config, Displacement, Edge, EdgeDirection, Ending, Endings, Continuation, Length, Movement, ObjectEdge, Unit};
+use crate::diagram::types::{Caption, Config, Displacement, Edge, EdgeDirection, Ending, Endings, Continuation, Length, Movement, ObjectEdge, Thickness, Unit, THICKNESS};
 use crate::fonts;
 use crate::skia::Effect;
 
@@ -419,11 +419,12 @@ impl Conversion {
     Endings { start, end }
   }
 
-  pub(crate) fn thickness_from(pair: Pair<Rule>) -> f32 {
+  // Close to Pikchr, but in whole pixels because others make the edges blurry
+  pub(crate) fn thickness_from(pair: Pair<Rule>) -> Thickness {
     match pair.as_str() {
       "invisible" | "invis" | "nostroke" => 0.0,
       "thin" => 1.0,
-      "normal" => 2.0,
+      "normal" => THICKNESS,
       "thick" => 3.0,
       "thicker" => 4.0,
       "thickest" => 6.0,

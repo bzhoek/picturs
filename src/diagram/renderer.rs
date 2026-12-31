@@ -1,4 +1,3 @@
-use std::f32::consts::PI;
 use std::ops::Sub;
 
 use log::warn;
@@ -8,11 +7,15 @@ use skia_safe::{Color, PaintStyle, Point, Rect};
 use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::parser::TEXT_PADDING;
 use crate::diagram::types::Node::{Closed, Group, Open};
-use crate::diagram::types::{Caption, Ending, Endings, Length, Node, Paragraph, Radius, Shape, Unit};
+use crate::diagram::types::{Caption, Ending, Endings, Length, Node, Paragraph, Radius, Shape, Thickness, Unit};
 use crate::skia::Canvas;
 use crate::skia::Effect::{Dotted, Solid};
 
-const ARROW_SIZE: f32 = 15.;
+// Endings grow with the thickness of the line. An arrowhead is 5.33 by 4 times the thickness in Pikchr,
+// but its base needs to be on a whole pixel to look sharp.
+const ARROW_LENGTH: f32 = 6.;
+const ARROW_WIDTH: f32 = 4.;
+const DOT_RADIUS: f32 = 1.5;
 
 pub struct Renderer {}
 
@@ -58,7 +61,7 @@ impl Renderer {
 
           if thickness > &0. {
             canvas.stroke_with(*thickness, *stroke, effect);
-            canvas.rectangle(used, *radius);
+            canvas.rectangle(&Self::align_rect(used, *thickness), *radius);
           }
         }
         Open(OpenAttributes { thickness, stroke, .. }, used, shape) => {
@@ -81,29 +84,22 @@ impl Renderer {
           }
 
           let connector = location.as_ref().filter(|(_, displacements, _)| !displacements.is_empty());
-          if let (Some(_endings), Some((my, displacements, _))) = (endings, connector) {
+          if let (Some(endings), Some((my, displacements, _))) = (endings, connector) {
             let mut points: Vec<Point> = vec![];
             let mut point = my.edge_point(&used);
-            canvas.move_to(point.x, point.y);
             points.push(point);
             for movement in displacements.iter() {
               point = point.sub(movement.offset());
               points.push(point);
-              canvas.line_to(point.x, point.y);
             }
-
-            let start = points.first().unwrap();
-            let end = points.get(1).unwrap();
-            Self::draw_ending(&_endings.start, start, end, canvas);
-            let start = points.get(points.len() - 2).unwrap();
-            let end = points.last().unwrap();
-            Self::draw_ending(&_endings.end, end, start, canvas);
-            canvas.stroke();
+            let points = Self::align_points(&points, *thickness);
+            Self::draw_connection(&points, endings, *thickness, canvas);
           }
 
           match shape {
             Shape::Cylinder => {
-              let rect = Rect::from_xywh(used.left, used.top + used.height() / 3., used.width(), used.height() * 0.666);
+              // Centers the text on the front, which is below the ellipse
+              let rect = used.with_offset((0., radius.min(used.height() / 2.) * 0.75));
               Self::paint_paragraph(canvas, &rect, text, paragraph);
             }
             _ => Self::paint_paragraph(canvas, &used, text, paragraph)
@@ -122,9 +118,9 @@ impl Renderer {
       Shape::Rectangle => canvas.rectangle(used, radius),
       Shape::Circle => canvas.circle(&used.center(), used.width() / 2.),
       Shape::Ellipse => canvas.ellipse(used),
-      Shape::File => canvas.file(used),
+      Shape::File => canvas.file(used, radius),
       Shape::Oval => canvas.oval(used),
-      Shape::Cylinder => canvas.cylinder(used),
+      Shape::Cylinder => canvas.cylinder(used, radius),
       _ => {}
     }
   }
@@ -134,54 +130,34 @@ impl Renderer {
     match shape {
       Shape::Arc(arc, caption, endings) => {
         if !arc.is_empty() {
-          canvas.arc(&arc.circle(), arc.start_angle.to_degrees(), arc.sweep.to_degrees());
+          let arc = arc.with_offset(Self::align_point(&arc.start, *thickness) - arc.start);
+          let (start_angle, sweep) = arc.shortened(Self::overlap(&endings.start, *thickness), Self::overlap(&endings.end, *thickness));
+          canvas.arc(&arc.circle(), start_angle.to_degrees(), sweep.to_degrees());
           // Aims the arrowhead at where the curve enters it, so that both line up
-          let (after_start, before_end) = arc.points_near_ends(ARROW_SIZE);
-          Self::draw_ending(&endings.start, &arc.start, &after_start, canvas);
-          Self::draw_ending(&endings.end, &arc.end, &before_end, canvas);
+          let (after_start, before_end) = arc.points_near_ends(ARROW_LENGTH * thickness);
+          Self::draw_ending(&endings.start, &arc.start, &after_start, *thickness, canvas);
+          Self::draw_ending(&endings.end, &arc.end, &before_end, *thickness, canvas);
         }
         Self::draw_caption_in(caption, used, canvas);
       }
       Shape::Path(points, caption) => {
-        let mut iter = points.iter();
-        let start = iter.next().unwrap();
-        canvas.move_to(start.x, start.y);
-        for point in iter {
-          canvas.line_to(point.x, point.y);
-        }
-        canvas.stroke();
-
-        Self::draw_caption_in(caption, used, canvas);
-      }
-      Shape::Sline(points, caption, endings) => {
-        let mut iter = points.iter();
-        let start = iter.next().unwrap();
-        let start = Self::align_point(start, *thickness);
-
-        if *thickness > 0. {
-          canvas.move_to(start.x, start.y);
-          for point in iter {
-            let point = Self::align_point(point, *thickness);
-            canvas.line_to(point.x, point.y);
-          }
-          canvas.stroke();
-        }
-
-        Self::render_endings(points, endings, canvas);
+        let points = Self::align_points(points, *thickness);
+        Self::draw_connection(&points, &Endings::default(), *thickness, canvas);
         Self::draw_caption_in(caption, used, canvas);
       }
       Shape::Dot(point, radius, caption) => {
+        let point = Self::align_point(point, *thickness);
         canvas.fill_with(*color);
-        canvas.circle(point, *radius);
-        let mut used = Rect::from_point_and_size(*point, (0., 0.));
+        canvas.circle(&point, *radius);
+        let mut used = Rect::from_point_and_size(point, (0., 0.));
         used.outset((*radius, *radius));
         Self::draw_caption_in(caption, &used, canvas);
       }
-      Shape::Arrow(points, caption, endings) => {
-        Self::render_line(canvas, used, points, caption, endings);
+      Shape::Arrow(points, caption, endings) | Shape::Line(points, caption, endings) | Shape::Sline(points, caption, endings) => {
+        let points = Self::align_points(points, *thickness);
+        Self::draw_connection(&points, endings, *thickness, canvas);
+        Self::draw_caption_in(caption, used, canvas);
       }
-      Shape::Line(points, caption, endings) =>
-        Self::render_line(canvas, used, points, caption, endings),
       _ => warn!("Cannot render: {:?}", shape),
     }
   }
@@ -195,47 +171,73 @@ impl Renderer {
     }
   }
 
-  fn render_line(canvas: &mut Canvas, used: &Rect, points: &[Point], caption: &Option<Caption>, endings: &Endings) {
-    canvas.paint.set_style(PaintStyle::Stroke);
-    let mut iter = points.iter();
-    let start = Self::align_point(iter.next().unwrap(), 1.);
-    canvas.move_to(start.x, start.y);
+  fn draw_connection(points: &[Point], endings: &Endings, thickness: Thickness, canvas: &mut Canvas) {
+    let [first, next, ..] = points else { return };
+    let [.., before, last] = points else { return };
 
-    for point in iter {
-      let point = Self::align_point(point, 1.);
+    canvas.paint.set_style(PaintStyle::Stroke);
+    let start = Self::shorten(next, first, Self::overlap(&endings.start, thickness));
+    let end = Self::shorten(before, last, Self::overlap(&endings.end, thickness));
+    canvas.move_to(start.x, start.y);
+    for point in &points[1..points.len() - 1] {
       canvas.line_to(point.x, point.y);
     }
-
+    canvas.line_to(end.x, end.y);
     canvas.stroke();
 
-    Self::render_endings(points, endings, canvas);
-    Self::draw_caption_in(caption, used, canvas);
+    Self::draw_ending(&endings.end, last, before, thickness, canvas);
+    Self::draw_ending(&endings.start, first, next, thickness, canvas);
   }
 
-  fn render_endings(points: &[Point], endings: &Endings, canvas: &mut Canvas) {
-    let mut iter = points.iter().rev();
-    let last = iter.next().unwrap();
-    let prev = iter.next().unwrap();
-    Self::draw_ending(&endings.end, last, prev, canvas);
-    let mut iter = points.iter();
-    let first = iter.next().unwrap();
-    let next = iter.next().unwrap();
-    Self::draw_ending(&endings.start, first, next, canvas);
-  }
-
-  fn draw_ending(ending: &Ending, last: &Point, before: &Point, canvas: &mut Canvas) {
+  /// How far the line has to stay away from its end, otherwise it blunts the tip of the arrow
+  fn overlap(ending: &Ending, thickness: Thickness) -> f32 {
     match ending {
-      Ending::Dot => Self::draw_dot(canvas, last),
+      Ending::Arrow => ARROW_LENGTH * thickness / 2.,
+      _ => 0.,
+    }
+  }
+
+  fn shorten(from: &Point, to: &Point, length: f32) -> Point {
+    let line = *to - *from;
+    if line.length() <= length {
+      return *from;
+    }
+    *to - line * (length / line.length())
+  }
+
+  fn draw_ending(ending: &Ending, last: &Point, before: &Point, thickness: Thickness, canvas: &mut Canvas) {
+    match ending {
+      Ending::Dot => Self::draw_dot(canvas, last, DOT_RADIUS * thickness),
       Ending::Arrow => {
         let direction = last.sub(*before);
-        Self::draw_arrow_head(canvas, last, direction);
+        Self::draw_arrow_head(canvas, last, direction, thickness);
       }
       _ => {}
     }
   }
 
+  fn align_points(points: &[Point], thickness: Thickness) -> Vec<Point> {
+    let mut aligned: Vec<Point> = points.iter().map(|point| Self::align_point(point, thickness)).collect();
+    if let [first, .., last] = points {
+      let end = aligned.len() - 1;
+      let (start_aligned, end_aligned) = (Self::align_end(first, &aligned[0], &aligned[1]), Self::align_end(last, &aligned[end], &aligned[end - 1]));
+      aligned[0] = start_aligned;
+      aligned[end] = end_aligned;
+    }
+    aligned
+  }
+
+  /// The middle of a pixel makes the sides of an odd line sharp, but its ends need a whole pixel
+  fn align_end(point: &Point, aligned: &Point, neighbour: &Point) -> Point {
+    match *aligned - *neighbour {
+      Point { y: 0., .. } => Point::new(point.x.floor(), aligned.y),
+      Point { x: 0., .. } => Point::new(aligned.x, point.y.floor()),
+      _ => *aligned,
+    }
+  }
+
   fn align_point(point: &Point, thickness: f32) -> Point {
-    let mut aligned = Point::new(point.x.trunc(), point.y.trunc());
+    let mut aligned = Point::new(point.x.floor(), point.y.floor());
     if thickness.trunc() % 2. != 0. {
       aligned.offset((0.5, 0.5));
     }
@@ -243,8 +245,10 @@ impl Renderer {
   }
 
   fn align_rect(rect: &Rect, thickness: f32) -> Rect {
-    let aligned = Self::align_point(&(rect.left, rect.top).into(), thickness);
-    Rect::from_point_and_size(aligned, (rect.width().round(), rect.height().round()))
+    // Aligns the corners instead of rounding the size, so that shapes next to each other share an edge
+    let topleft = Self::align_point(&(rect.left, rect.top).into(), thickness);
+    let bottomright = Self::align_point(&(rect.right, rect.bottom).into(), thickness);
+    Rect::new(topleft.x, topleft.y, bottomright.x, bottomright.y)
   }
 
   pub fn dot_offset_of(point: &Point, radius: &Radius, caption: &Caption) -> Rect {
@@ -259,7 +263,7 @@ impl Renderer {
       let mut topleft = Point::new(rect.left, rect.bottom);
 
       if caption.opaque {
-        let mut rect = Self::align_rect(&rect, 1.);
+        let mut rect = Self::align_rect(&rect, canvas.paint.stroke_width());
         rect.outset(Caption::padding());
         let color = canvas.paint.color();
         canvas.paint.set_color(Color::LIGHT_GRAY);
@@ -304,12 +308,18 @@ impl Renderer {
     }
   }
 
-  fn draw_arrow_head(canvas: &mut Canvas, p2: &Point, direction: Point) {
-    let angle = direction.y.atan2(direction.x);
-    let arrow = 25. * PI / 180.;
-    canvas.move_to(p2.x - ARROW_SIZE * (angle - arrow).cos(), p2.y - ARROW_SIZE * (angle - arrow).sin());
-    canvas.line_to(p2.x, p2.y);
-    canvas.line_to(p2.x - ARROW_SIZE * (angle + arrow).cos(), p2.y - ARROW_SIZE * (angle + arrow).sin());
+  fn draw_arrow_head(canvas: &mut Canvas, tip: &Point, direction: Point, thickness: Thickness) {
+    let distance = direction.length();
+    if distance == 0. || thickness == 0. {
+      return;
+    }
+    let forward = direction * (1. / distance);
+    let base = *tip - forward * (ARROW_LENGTH * thickness).min(distance);
+    let side = Point::new(-forward.y, forward.x) * (ARROW_WIDTH * thickness / 2.);
+    let (left, right) = (base - side, base + side);
+    canvas.move_to(left.x, left.y);
+    canvas.line_to(tip.x, tip.y);
+    canvas.line_to(right.x, right.y);
     canvas.fill();
   }
 
@@ -318,10 +328,10 @@ impl Renderer {
     canvas.draw_paragraph(title, origin, rect.width());
   }
 
-  fn draw_dot(canvas: &mut Canvas, point: &Point) {
+  fn draw_dot(canvas: &mut Canvas, point: &Point, radius: Radius) {
     canvas.paint.set_style(PaintStyle::Fill);
     canvas.paint.set_color(Color::BLACK);
-    canvas.circle(point, 4.);
+    canvas.circle(point, radius);
   }
 }
 
@@ -347,6 +357,9 @@ mod tests {
 
     let aligned = Renderer::align_point(&(0.5, 0.5).into(), 1.);
     assert_eq!(aligned, (0.5, 0.5).into());
+
+    let aligned = Renderer::align_point(&(-0.5, -35.5).into(), 2.);
+    assert_eq!(aligned, (-1, -36).into());
 
     let aligned = Renderer::align_point(&(0, 0).into(), 2.);
     assert_eq!(aligned, (0, 0).into());

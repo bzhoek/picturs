@@ -1,10 +1,12 @@
 mod layout;
 
+use std::collections::HashMap;
 use std::ops::Mul;
 
 use pest::error::LineColLocation;
 use pest::Parser;
-use skia_safe::{Color, Point, Rect, Size, Vector};
+use skia_safe::image::CachingHint;
+use skia_safe::{AlphaType, Color, ColorType, Data, Image, ImageInfo, Point,Rect, Size, Vector};
 
 use crate::diagram::attributes::ClosedAttributes;
 use crate::diagram::conversion::Conversion;
@@ -308,9 +310,48 @@ fn svg_output() {
   assert!(svg.starts_with("<?xml"), "{svg}");
   assert!(svg.trim_end().ends_with("</svg>"), "{svg}");
   assert!(svg.contains("stroke=\"#E03131\""), "{svg}");
-  assert!(svg.contains("width=\"72\" height=\"48\""), "{svg}");
+  assert!(svg.contains("width=\"108\" height=\"72\""), "{svg}");
   assert!(!svg.contains("<text"), "text must be outlines: {svg}");
   assert!(!svg.contains("d=\"\""), "empty path: {svg}");
+}
+
+/// The number of pixels that are not the background or the most used color
+fn blurry_pixels(string: &str, name: &str) -> usize {
+  let path = std::env::temp_dir().join(format!("picturs-{}-{name}", std::process::id()));
+  create_diagram(string).shrink_to_file(&path, Some(Color::WHITE)).unwrap();
+  let image = Image::from_encoded(Data::new_copy(&std::fs::read(&path).unwrap())).unwrap();
+  std::fs::remove_file(&path).unwrap();
+  let info = ImageInfo::new(image.dimensions(), ColorType::RGBA8888, AlphaType::Premul, None);
+  let mut bytes = vec![0; info.compute_min_byte_size()];
+  assert!(image.read_pixels(&info, &mut bytes, info.min_row_bytes(), (0, 0), CachingHint::Disallow));
+  let mut counts: HashMap<&[u8], usize> = HashMap::new();
+  bytes.chunks(4).for_each(|pixel| *counts.entry(pixel).or_default() += 1);
+  let mut counts: Vec<_> = counts.into_values().collect();
+  counts.sort_by(|a, b| b.cmp(a));
+  counts[2..].iter().sum()
+}
+
+#[test]
+fn straight_edges_are_sharp() {
+  let mut strings = vec!["grid box invisible".to_string()];
+  for thickness in ["thin", "", "thick", "thicker", "thickest"] {
+    for string in [
+      "box", "box wd 1.23cm ht 4.56mm", "box 1.23cm right box 7.8mm down", "group color black pd 3.3 { box color black }",
+      "box -- 1.23cm right from a.e", "line", "down line", "line 1.23cm right 4.56mm down", "path 1.23cm right 4.56mm down",
+      "box dashed", "box dotted",
+    ] {
+      let string = string.replacen("box", &format!("box {thickness}"), 1)
+        .replacen("line", &format!("line {thickness}"), 1)
+        .replacen("path", &format!("path {thickness}"), 1)
+        .replacen("group", &format!("group {thickness}"), 1);
+      strings.push(if string.contains("a.e") { format!("box.a {string}") } else { string });
+    }
+  }
+  let blurry: Vec<_> = strings.iter()
+    .map(|string| (string, blurry_pixels(string, "sharp.png")))
+    .filter(|(_, count)| *count > 4) // a dash can end inside a corner
+    .collect();
+  assert!(blurry.is_empty(), "{blurry:#?}");
 }
 
 #[test]
@@ -345,11 +386,11 @@ fn comment_on_last_line() {
 fn offset_from_rect() {
   let rect = Rect::from_xywh(40., 40., 40., 40.);
   let movements = vec![
-    Displacement::new(2., Unit::Cm, Edge::from("e")),
-    Displacement::new(1., Unit::Cm, Edge::from("s")),
+    Displacement::new(2., Unit::In, Edge::from("e")),
+    Displacement::new(1., Unit::In, Edge::from("s")),
   ];
   let result = Index::offset_from_rect(&rect, &Edge::from("nw"), &movements);
-  let expected = Rect { left: 115.59055, top: 77.79527, right: 155.59055, bottom: 117.79527 };
+  let expected = Rect { left: 328., top: 184., right: 368., bottom: 224. };
   assert_eq!(result, expected);
 }
 
