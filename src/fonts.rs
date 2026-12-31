@@ -1,7 +1,7 @@
 use log::warn;
 use skia_safe::font::Edging;
 use skia_safe::textlayout::{FontCollection, TypefaceFontProvider};
-use skia_safe::{Font, FontHinting, FontMgr, FontStyle, GlyphId, Typeface};
+use skia_safe::{Data, Font,FontHinting, FontMgr, FontStyle, GlyphId, Rect, Typeface};
 
 pub const SANS: &str = "Liberation Sans";
 pub const MONO: &str = "Liberation Mono";
@@ -79,10 +79,9 @@ fn fallback_for(char: char, font: &Font) -> Option<Font> {
 
 pub fn has_emoji(font: &Font, glyphs: &[GlyphId]) -> bool {
   // Emoji are pictures without an outline. Spaces have no outline either, but they are empty.
-  // `Font::get_bounds` crashes in skia-safe 0.88.
-  glyphs.iter().any(|glyph| {
-    font.get_path(*glyph).is_none() && !font.measure_text(&[*glyph][..], None).1.is_empty()
-  })
+  let mut bounds = vec![Rect::default(); glyphs.len()];
+  font.get_bounds(glyphs, &mut bounds, None);
+  glyphs.iter().zip(bounds).any(|(glyph, bounds)| !bounds.is_empty() && font.get_path(*glyph).is_none())
 }
 
 fn typeface(family: &str) -> Typeface {
@@ -101,7 +100,7 @@ fn bundled(family: &str) -> Option<Typeface> {
 }
 
 fn load(bytes: &[u8]) -> Typeface {
-  FontMgr::new().new_from_data(bytes, None).expect("valid bundled font")
+  FontMgr::new().new_from_data(Data::new_copy(bytes), None).expect("valid bundled font")
 }
 
 #[cfg(test)]

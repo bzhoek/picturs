@@ -6,7 +6,7 @@ mod tests {
 
   use skia_safe::textlayout::{FontCollection, ParagraphBuilder, ParagraphStyle, TextAlign, TextStyle, TypefaceFontProvider};
   use skia_safe::PaintStyle::Stroke;
-  use skia_safe::{FontMgr, Paint, Point, Rect, Size};
+  use skia_safe::{Data, FontMgr, Paint, Point, Rect, Size};
 
   use crate::support::{assert_canvas, test_canvas};
 
@@ -74,7 +74,7 @@ mod tests {
       // We need a system font manager to be able to load typefaces.
       let font_mgr = FontMgr::new();
       let typeface = font_mgr
-        .new_from_data(ubuntu_regular, None)
+        .new_from_data(Data::new_copy(ubuntu_regular), None)
         .expect("Failed to load Ubuntu font");
 
       typeface_font_provider.register_typeface(typeface, TYPEFACE_ALIAS);
