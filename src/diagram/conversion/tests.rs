@@ -81,7 +81,7 @@ mod colors {
   #[test]
   fn named_color() {
     let color = subject("color red");
-    assert_eq!(color, Some(Color::RED));
+    assert_eq!(color, Some(Color::from(0xFFE03131)));
   }
 
   #[test]

@@ -307,7 +307,7 @@ fn svg_output() {
   let svg = svg_of("box \"Box\" color red fill lgray arrow circle dashed", "shapes.SVG");
   assert!(svg.starts_with("<?xml"), "{svg}");
   assert!(svg.trim_end().ends_with("</svg>"), "{svg}");
-  assert!(svg.contains("stroke=\"red\""), "{svg}");
+  assert!(svg.contains("stroke=\"#E03131\""), "{svg}");
   assert!(svg.contains("width=\"72\" height=\"48\""), "{svg}");
   assert!(!svg.contains("<text"), "text must be outlines: {svg}");
   assert!(!svg.contains("d=\"\""), "empty path: {svg}");

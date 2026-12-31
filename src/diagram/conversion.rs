@@ -41,24 +41,26 @@ impl Conversion {
     pairs.next().map(|p| p.as_str())
   }
 
-  // https://www.rapidtables.com/web/color/RGB_Color.html
-  // https://www.colordic.org/w (Japanese)
+  // The stroke colors of Excalidraw. It has no magenta, so that is a lighter shade of its purple.
+  // Its only gray is too dark for `gray`, so that is `dgray`.
   pub(crate) fn color_named(name: &str) -> Option<Color> {
     match name {
-      "black" => Color::BLACK,
+      "black" => Color::new(0xFF1E1E1E),
       "white" => Color::WHITE,
-      "red" => Color::RED,
-      "green" => Color::GREEN,
-      "yellow" => Color::YELLOW,
-      "blue" => Color::BLUE,
-      "cyan" => Color::CYAN,
-      "magenta" => Color::MAGENTA,
-      "brown" => Color::new(0xFFA52A2A),
-      "orange" => Color::new(0xFFFFA500),
-      "pink" => Color::new(0xFFFFC0CB),
-      "purple" => Color::new(0xFF800080),
+      "red" => Color::new(0xFFE03131),
+      "green" => Color::new(0xFF2F9E44),
+      "yellow" => Color::new(0xFFF08C00),
+      "blue" => Color::new(0xFF1971C2),
+      "cyan" => Color::new(0xFF0C8599),
+      "teal" => Color::new(0xFF099268),
+      "violet" => Color::new(0xFF6741D9),
+      "magenta" => Color::new(0xFFBE4BDB),
+      "brown" => Color::new(0xFF846358),
+      "orange" => Color::new(0xFFE8590C),
+      "pink" => Color::new(0xFFC2255C),
+      "purple" => Color::new(0xFF9C36B5),
       "gray" | "grey" => Color::GRAY,
-      "dgray" | "dgrey" => Color::DARK_GRAY,
+      "dgray" | "dgrey" => Color::new(0xFF343A40),
       "lgray" => Color::LIGHT_GRAY,
       _ => return None
     }.into()

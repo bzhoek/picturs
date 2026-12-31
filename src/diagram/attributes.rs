@@ -205,7 +205,7 @@ mod tests {
     assert_eq!(Some(ObjectEdge { id: "id1".into(), edge: Edge { direction: Vertical, x: 0.0, y: -0.5 } }), attrs.source);
     assert_eq!(Some(ObjectEdge { id: "id2".into(), edge: Edge { direction: Vertical, x: 0.0, y: 0.5 } }), attrs.target);
     assert!(attrs.same);
-    assert_eq!(Some(Color::RED), attrs.stroke);
+    assert_eq!(Some(Color::from(0xFFE03131)), attrs.stroke);
     assert_eq!(3.0, attrs.thickness);
     assert_eq!(6, attrs.movements.len());
     assert!(matches!(&attrs.caption, Some(Caption { text, .. } ) if text == "jQuery 😇"));
