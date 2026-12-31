@@ -83,7 +83,7 @@ All fixed before step 6.
   - Done when the suite passes without changes to reference images.
 - [x] **7. Clean up.** Fix clippy warnings, move `src/test.rs` out of the public API, and keep or remove `src/pic.rs`.
   - Done when `cargo clippy --all-targets` has no warnings.
-- [ ] **8. Features.** SVG output first, then `arc`.
+- [ ] **8. Features.** SVG output (done, text as outlines and no emoji), then `arc`.
 
 ## Open decisions
 
