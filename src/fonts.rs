@@ -39,6 +39,44 @@ pub fn collection() -> FontCollection {
   collection
 }
 
+/// Splits text where the font lacks a character, and picks a system font for those parts.
+/// Skia only does this for paragraphs.
+pub fn runs(text: &str, font: &Font) -> Vec<(Font, String)> {
+  let mut runs: Vec<(Font, String)> = vec![];
+  for char in text.chars().filter(|char| !is_joiner(*char)) {
+    let has_char = |font: &Font| font.unichar_to_glyph(char as i32) != 0;
+    let fallback = if has_char(font) || char.is_control() {
+      None
+    } else {
+      runs.last().map(|(last, _)| last.clone()).filter(has_char).or_else(|| fallback_for(char, font))
+    };
+
+    let font = fallback.unwrap_or_else(|| font.clone());
+    match runs.last_mut() {
+      Some((last, string)) if *last == font => string.push(char),
+      _ => runs.push((font, char.to_string())),
+    }
+  }
+  runs
+}
+
+pub fn measure(text: &str, font: &Font) -> f32 {
+  runs(text, font).iter().map(|(font, string)| font.measure_str(string, None).0).sum()
+}
+
+/// Without shaping these show up as empty boxes
+fn is_joiner(char: char) -> bool {
+  matches!(char, '\u{200d}' | '\u{fe00}'..='\u{fe0f}')
+}
+
+fn fallback_for(char: char, font: &Font) -> Option<Font> {
+  let family = font.typeface().family_name();
+  let typeface = FontMgr::new().match_family_style_character(family, FontStyle::default(), &[], char as i32)?;
+  let mut fallback = font.clone();
+  fallback.set_typeface(typeface);
+  Some(fallback)
+}
+
 pub fn has_emoji(font: &Font, glyphs: &[GlyphId]) -> bool {
   // Emoji are pictures without an outline. Spaces have no outline either, but they are empty.
   // `Font::get_bounds` crashes in skia-safe 0.88.
@@ -74,6 +112,25 @@ mod tests {
   fn uses_bundled_font() {
     assert_eq!(SANS, default_font().typeface().family_name());
     assert_eq!(MONO, font(MONO, 12.).typeface().family_name());
+  }
+
+  #[test]
+  fn text_in_one_font_is_one_run() {
+    let font = default_font();
+    let runs = runs("Two words", &font);
+    assert_eq!(vec![(font.clone(), "Two words".to_string())], runs);
+    assert_eq!(font.measure_str("Two words", None).0, measure("Two words", &font));
+  }
+
+  #[test]
+  #[cfg_attr(not(target_os = "macos"), ignore = "Japanese comes from system fonts")]
+  fn missing_characters_use_another_font() {
+    let runs = runs("in 日本 1949", &default_font());
+    let strings: Vec<_> = runs.iter().map(|(_, string)| string.as_str()).collect();
+    assert_eq!(vec!["in ", "日本", " 1949"], strings);
+    for (font, string) in runs {
+      assert!(!font.str_to_glyphs_vec(&string).contains(&0), "{string}");
+    }
   }
 
   #[test]

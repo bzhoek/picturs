@@ -5,7 +5,7 @@ use std::fmt::Display;
 use std::ops::{Add, Mul};
 
 use crate::diagram::attributes::{ClosedAttributes, EdgeMovement, OpenAttributes};
-use crate::fonts::default_font;
+use crate::fonts::{self, default_font};
 use skia_safe::{scalar, Color, Font, Point, Rect, Size, Vector};
 
 use crate::diagram::parser::TEXT_PADDING;
@@ -221,13 +221,14 @@ impl Config {
   }
 
   pub fn measure_string(&self, str: &str) -> Rect {
-    let (width, mut bounds) = self.font.measure_str(str, None);
+    let width = fonts::measure(str, &self.font);
     let (_, metrics) = self.font.metrics();
-    bounds.left = 0.;
-    bounds.right = Self::round_to_decimals(width as f64, 1) as f32;
-    bounds.top = Self::round_to_decimals(metrics.ascent as f64, 1) as f32;
-    bounds.bottom = Self::round_to_decimals(metrics.descent as f64, 1) as f32;
-    bounds
+    Rect {
+      left: 0.,
+      right: Self::round_to_decimals(width as f64, 1) as f32,
+      top: Self::round_to_decimals(metrics.ascent as f64, 1) as f32,
+      bottom: Self::round_to_decimals(metrics.descent as f64, 1) as f32,
+    }
   }
 
   fn round_to_decimals(num: f64, decimals: u32) -> f64 {
@@ -243,7 +244,7 @@ impl Config {
     let mut widths: Vec<scalar> = vec![];
 
     for word in text.split_whitespace() {
-      let (word_width, _word_rect) = self.font.measure_str(word, None);
+      let word_width = fonts::measure(word, &self.font);
       if x + word_width > width {
         y += font_height;
         widths.push(x.ceil());

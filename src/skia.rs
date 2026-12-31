@@ -177,7 +177,12 @@ impl Canvas {
 
   pub fn text(&mut self, text: &str, origin: impl Into<Point>) {
     let paint = self.text_paint();
-    self.target.canvas().draw_str(text, origin, &self.font, &paint);
+    let mut origin = origin.into();
+    for (font, string) in fonts::runs(text, &self.font) {
+      self.has_emoji |= fonts::has_emoji(&font, &font.str_to_glyphs_vec(&string));
+      self.target.canvas().draw_str(&string, origin, &font, &paint);
+      origin.x += font.measure_str(&string, None).0;
+    }
   }
 
   /// Dashes are for the outline of a shape, they make letters too thin
@@ -224,19 +229,18 @@ impl Canvas {
     let (font_height, _font_metrics) = self.font.metrics();
     let advance = font_height / 4.;
 
-    let paint = self.text_paint();
     let origin = origin.into();
     let (mut x, mut y) = (0.0, font_height);
     let mut widths: Vec<scalar> = vec![];
 
     for word in text.split_whitespace() {
-      let (word_width, _word_rect) = self.font.measure_str(word, None);
+      let word_width = fonts::measure(word, &self.font);
       if x + word_width > width {
         y += font_height;
         widths.push(x.ceil());
         x = 0.;
       }
-      self.target.canvas().draw_str(word, (origin.x + x, origin.y + y), &self.font, &paint);
+      self.text(word, (origin.x + x, origin.y + y));
       x += word_width + advance;
     }
     widths.push(x.ceil());

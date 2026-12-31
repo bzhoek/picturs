@@ -51,6 +51,7 @@ mod tests {
   }
 
   #[test]
+  #[cfg_attr(not(target_os = "macos"), ignore = "Emoji come from system fonts")]
   fn dependencies_parallel() {
     let string = r#"
       top
