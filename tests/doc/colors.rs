@@ -6,26 +6,26 @@ mod tests {
   #[test]
   fn palette() {
     let string = r#"
-      set box wd 1in
-      box.black "black" fill black text white
-      box "dgray" fill dgray text white
-      box "gray" fill gray
-      box "lgray" fill lgray
-      box "white" fill white
+      set box wd 1in sp 8
+      box.black "black" color black fill black text white thick
+      box "dgray" color dgray fill dgray text white thick
+      box "gray" color gray fill gray text white thick
+      box "lgray" color lgray fill lgray thick
+      box "white" color white fill white thick
 
-      box.red "red" fill red text white .nw at from black.sw
-      box "orange" fill orange text white
-      box "yellow" fill yellow
-      box "green" fill green text white
-      box "teal" fill teal text white
-      box "cyan" fill cyan text white
+      box.red "red" color red fill red text red thick .nw 8 down from black.sw
+      box "orange" color orange fill orange text orange thick
+      box "yellow" color yellow fill yellow text yellow thick
+      box "green" color green fill green text green thick
+      box "teal" color teal fill teal text teal thick
+      box "cyan" color cyan fill cyan text cyan thick
 
-      box "blue" fill blue text white .nw at from red.sw
-      box "violet" fill violet text white
-      box "purple" fill purple text white
-      box "magenta" fill magenta text white
-      box "pink" fill pink text white
-      box "brown" fill brown text white
+      box "blue" color blue fill blue text blue thick .nw 8 down from red.sw
+      box "violet" color violet fill violet text violet thick
+      box "purple" color purple fill purple text purple thick
+      box "magenta" color magenta fill magenta thick
+      box "pink" color pink fill pink text pink thick
+      box "brown" color brown fill brown text brown thick
       "#;
     assert_diagram!(string, Some(Color::WHITE));
   }

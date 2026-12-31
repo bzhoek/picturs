@@ -62,7 +62,7 @@ impl<'a> ClosedAttributes<'a> {
         Rule::space => self.space = Conversion::length_from(pair, &config.unit).pixels(),
         Rule::location => self.location = Some(Conversion::location_from(pair, &config.unit)),
         Rule::stroke => self.stroke = Conversion::color_from(pair).unwrap_or(self.stroke),
-        Rule::fill => self.fill = Conversion::color_from(pair).unwrap_or(self.fill),
+        Rule::fill => self.fill = Conversion::fill_from(pair).unwrap_or(self.fill),
         Rule::thickness => self.thickness = Conversion::thickness_from(pair),
         Rule::effect => self.effect = Conversion::effect_from(pair),
         Rule::radius => self.radius = Conversion::length_from(pair, &config.unit).pixels(),

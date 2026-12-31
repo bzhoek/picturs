@@ -317,7 +317,7 @@ fn svg_output() {
 fn invisible_has_no_border() {
   for shape in ["box", "circle", "cylinder", "ellipse", "file", "oval"] {
     let svg = svg_of(&format!("{shape} invisible fill lgray"), &format!("invisible-{shape}.svg"));
-    assert!(svg.contains("fill=\"#CCC\""), "{svg}");
+    assert!(svg.contains("fill=\"#E9ECEF\""), "{svg}");
     assert!(!svg.contains("stroke="), "{svg}");
   }
 

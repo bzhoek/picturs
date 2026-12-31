@@ -66,6 +66,32 @@ impl Conversion {
     }.into()
   }
 
+  // The background colors of Excalidraw, light enough for black text.
+  // It has no magenta, so that is a darker shade of its purple.
+  // The other missing names are the same as for strokes.
+  fn fill_named(name: &str) -> Option<Color> {
+    match name {
+      "red" => Color::new(0xFFFFC9C9),
+      "green" => Color::new(0xFFB2F2BB),
+      "yellow" => Color::new(0xFFFFEC99),
+      "blue" => Color::new(0xFFA5D8FF),
+      "cyan" => Color::new(0xFF99E9F2),
+      "teal" => Color::new(0xFF96F2D7),
+      "violet" => Color::new(0xFFD0BFFF),
+      "magenta" => Color::new(0xFFDA77F2),
+      "brown" => Color::new(0xFFEADDD7),
+      "orange" => Color::new(0xFFFFD8A8),
+      "pink" => Color::new(0xFFFCC2D7),
+      "purple" => Color::new(0xFFEEBEFA),
+      "lgray" => Color::new(0xFFE9ECEF),
+      _ => return Self::color_named(name)
+    }.into()
+  }
+
+  pub(crate) fn fill_from(pair: Pair<Rule>) -> Option<Color> {
+    Self::str_for(&pair, Rule::id).and_then(Self::fill_named)
+  }
+
   pub(crate) fn color_from(pair: Pair<Rule>) -> Option<Color> {
     let mut pairs = pair.into_inner();
     pairs.find_map(|pair| {
