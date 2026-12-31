@@ -81,11 +81,11 @@ All fixed before step 6.
   - Done when no invalid input tested makes the CLI panic.
 - [x] **6. Remove duplication.** One builder for closed shapes, one attribute struct per kind. Depends on 2 and 3.
   - Done when the suite passes without changes to reference images.
-- [ ] **7. Clean up.** Fix clippy warnings, move `src/test.rs` out of the public API, and keep or remove `src/pic.rs`.
+- [x] **7. Clean up.** Fix clippy warnings, move `src/test.rs` out of the public API, and keep or remove `src/pic.rs`.
   - Done when `cargo clippy --all-targets` has no warnings.
 - [ ] **8. Features.** SVG output first, then `arc`.
 
 ## Open decisions
 
 - **Reference images:** decided on 2026-12-30 to bundle Liberation Sans and Mono. Tests with Japanese text still need system fonts and only run on macOS.
-- **`src/pic.rs`:** only tests use it. Keep or remove?
+- **`src/pic.rs`:** decided on 2026-12-31 to remove it, only tests used it.

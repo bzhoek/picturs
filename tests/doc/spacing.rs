@@ -1,6 +1,6 @@
 #[cfg(test)]
-mod spacing {
-  use picturs::assert_diagram;
+mod tests {
+  use crate::support::assert_diagram;
 
   #[test]
   fn expand() {

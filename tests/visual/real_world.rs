@@ -1,6 +1,6 @@
 #[cfg(test)]
-mod real_world {
-  use picturs::assert_diagram;
+mod tests {
+  use crate::support::assert_diagram;
 
   #[test]
   fn pic8259_test() {

@@ -8,8 +8,7 @@ mod tests {
   use skia_safe::PaintStyle::Stroke;
   use skia_safe::{FontMgr, Paint, Point, Rect, Size};
 
-  use picturs::assert_canvas;
-  use picturs::test::test_canvas;
+  use crate::support::{assert_canvas, test_canvas};
 
   #[test]
   fn layout_lorem() {
