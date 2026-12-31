@@ -123,6 +123,20 @@ mod tests {
   }
 
   #[test]
+  fn fill_shapes() {
+    let string = r#"
+      box "Box" fill yellow thick
+      arrow
+      oval "Oval" fill yellow
+      file "File" fill yellow color red
+      cylinder "Cylinder" fill yellow
+      ellipse "Ellipse" fill yellow dashed
+      circle "C" fill yellow dotted
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn top_down_line() {
     let string = r#"
       continue down-left

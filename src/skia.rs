@@ -137,13 +137,11 @@ impl Canvas {
 
   pub fn begin_path(&mut self) {
     self.draw_path();
-    self.path = Path::new();
   }
 
   pub fn stroke(&mut self) {
     self.paint.set_style(PaintStyle::Stroke);
     self.draw_path();
-    self.path.reset();
   }
 
   pub fn fill(&mut self) {
@@ -151,10 +149,12 @@ impl Canvas {
     self.draw_path();
   }
 
+  /// Fills or strokes, depending on whether `fill_with` or `stroke_with` came last
   fn draw_path(&mut self) {
     // SVG gets an element for every path, also for empty ones
     if !self.path.is_empty() {
       self.target.canvas().draw_path(&self.path, &self.paint);
+      self.path.reset();
     }
   }
 
@@ -173,6 +173,7 @@ impl Canvas {
   pub fn fill_with(&mut self, color: Color) {
     self.paint.set_style(PaintStyle::Fill);
     self.paint.set_color(color);
+    self.paint.set_path_effect(None);
   }
 
   pub fn text(&mut self, text: &str, origin: impl Into<Point>) {
@@ -265,12 +266,12 @@ impl Canvas {
     self.line_to(rect.left, rect.bottom);
     self.line_to(rect.right, rect.bottom);
     self.line_to(rect.right, rect.top + fold);
+    self.line_to(rect.right - fold, rect.top);
+    self.path.close();
+    self.path.move_to((rect.right - fold, rect.top));
     self.line_to(rect.right - fold, rect.top + fold);
-    self.line_to(rect.right - fold, rect.top);
     self.line_to(rect.right, rect.top + fold);
-    self.move_to(rect.left, rect.top);
-    self.line_to(rect.right - fold, rect.top);
-    self.stroke();
+    self.draw_path();
   }
 
   pub fn cylinder(&mut self, rect: &Rect) {
@@ -278,22 +279,25 @@ impl Canvas {
     let bottom = Rect::from_xywh(rect.left, rect.bottom - top.height(), rect.width(), top.height());
     let height = top.height() / 2.;
 
+    self.begin_path();
     self.path.arc_to(top, 180., 359., true);
-    self.path.line_to((rect.left, bottom.top + height));
-    self.path.arc_to(bottom, 180., -180., false);
-    self.path.move_to((bottom.right, bottom.top + height));
-    self.path.line_to((top.right, top.top + height));
-    self.stroke();
+    // Runs in the same direction as the top, otherwise filling leaves a hole where they overlap
+    self.path.move_to((top.right, top.top + height));
+    self.path.line_to((rect.right, bottom.top + height));
+    self.path.arc_to(bottom, 0., 180., false);
+    self.path.line_to((rect.left, top.top + height));
+    self.draw_path();
   }
 
   pub fn oval(&mut self, rect: &Rect) {
     let left = Rect::from_xywh(rect.left, rect.top, rect.height(), rect.height());
     let right = Rect::from_xywh(rect.right - rect.height(), rect.top, rect.height(), rect.height());
+    self.begin_path();
     self.path.arc_to(left, -90., -180., true);
     self.path.line_to((right.left, right.bottom));
     self.path.arc_to(right, 90., -180., false);
     self.path.close();
-    self.stroke();
+    self.draw_path();
   }
 
   /// The encoded image, in the format this canvas was created for

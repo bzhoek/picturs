@@ -66,16 +66,14 @@ impl Renderer {
         Closed(ClosedAttributes { radius, thickness, effect, stroke, fill, text, location, endings, .. }, used, paragraph, shape) => {
           let used = Self::align_rect(used, *thickness);
 
+          if fill.a() > 0 {
+            canvas.fill_with(*fill);
+            Self::draw_closed(canvas, &used, *radius, shape);
+          }
           canvas.stroke_with(*thickness, *stroke, effect);
-          match shape {
-            Shape::Rectangle => canvas.rectangle(&used, *radius),
-            Shape::Circle => canvas.circle(&used.center(), used.width() / 2.),
-            Shape::Ellipse => canvas.ellipse(&used),
-            Shape::File => canvas.file(&used),
-            Shape::Oval => canvas.oval(&used),
-            Shape::Cylinder => canvas.cylinder(&used),
-            Shape::Text(paragraph, _) => Self::render_text(canvas, &used, paragraph),
-            _ => {}
+          Self::draw_closed(canvas, &used, *radius, shape);
+          if let Shape::Text(paragraph, _) = shape {
+            Self::render_text(canvas, &used, paragraph);
           }
 
           let connector = location.as_ref().filter(|(_, displacements, _)| !displacements.is_empty());
@@ -99,17 +97,6 @@ impl Renderer {
             canvas.stroke();
           }
 
-          canvas.fill_with(*fill);
-          match shape {
-            Shape::Rectangle => canvas.rectangle(&used, *radius),
-            Shape::Circle => canvas.circle(&used.center(), used.width() / 2.),
-            Shape::Ellipse => canvas.ellipse(&used),
-            Shape::File => canvas.file(&used),
-            Shape::Oval => canvas.oval(&used),
-            Shape::Cylinder => canvas.cylinder(&used),
-            _ => {}
-          }
-
           match shape {
             Shape::Cylinder => {
               let rect = Rect::from_xywh(used.left, used.top + used.height() / 3., used.width(), used.height() * 0.666);
@@ -123,6 +110,18 @@ impl Renderer {
         Node::Canvas(_) => {}
         Node::Grid => {}
       }
+    }
+  }
+
+  fn draw_closed(canvas: &mut Canvas, used: &Rect, radius: f32, shape: &Shape) {
+    match shape {
+      Shape::Rectangle => canvas.rectangle(used, radius),
+      Shape::Circle => canvas.circle(&used.center(), used.width() / 2.),
+      Shape::Ellipse => canvas.ellipse(used),
+      Shape::File => canvas.file(used),
+      Shape::Oval => canvas.oval(used),
+      Shape::Cylinder => canvas.cylinder(used),
+      _ => {}
     }
   }
 
