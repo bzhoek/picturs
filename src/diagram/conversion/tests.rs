@@ -86,7 +86,7 @@ mod colors {
 
   #[test]
   fn named_fill() {
-    for (string, color) in [("fill red", 0xFFFFC9C9), ("fill gray", 0xFF888888)] {
+    for (string, color) in [("fill red", 0xFFFFC9C9), ("fill gray", 0xFFE9ECEF), ("fill dgray", 0xFF343A40)] {
       let pair = Conversion::pair_for(Rule::fill, string);
       assert_eq!(Conversion::fill_from(pair), Some(Color::from(color)), "{string}");
     }

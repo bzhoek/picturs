@@ -9,7 +9,7 @@ mod tests {
       set box wd 1in sp 8
       box.black "black" color black fill black text white thick
       box "dgray" color dgray fill dgray text white thick
-      box "gray" color gray fill gray text white thick
+      box "gray" color gray fill gray text gray thick
       box "lgray" color lgray fill lgray thick
       box "white" color white fill white thick
 

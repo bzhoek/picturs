@@ -42,7 +42,6 @@ impl Conversion {
   }
 
   // The stroke colors of Excalidraw. It has no magenta, so that is a lighter shade of its purple.
-  // Its only gray is too dark for `gray`, so that is `dgray`.
   pub(crate) fn color_named(name: &str) -> Option<Color> {
     match name {
       "black" => Color::new(0xFF1E1E1E),
@@ -59,8 +58,7 @@ impl Conversion {
       "orange" => Color::new(0xFFE8590C),
       "pink" => Color::new(0xFFC2255C),
       "purple" => Color::new(0xFF9C36B5),
-      "gray" | "grey" => Color::GRAY,
-      "dgray" | "dgrey" => Color::new(0xFF343A40),
+      "gray" | "grey" | "dgray" | "dgrey" => Color::new(0xFF343A40),
       "lgray" => Color::LIGHT_GRAY,
       _ => return None
     }.into()
@@ -83,7 +81,7 @@ impl Conversion {
       "orange" => Color::new(0xFFFFD8A8),
       "pink" => Color::new(0xFFFCC2D7),
       "purple" => Color::new(0xFFEEBEFA),
-      "lgray" => Color::new(0xFFE9ECEF),
+      "gray" | "grey" | "lgray" => Color::new(0xFFE9ECEF),
       _ => return Self::color_named(name)
     }.into()
   }
