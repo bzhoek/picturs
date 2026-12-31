@@ -2,11 +2,10 @@
 mod tests {
   use skia_safe::{Color, PaintStyle, Point, Rect};
 
-  use picturs::assert_canvas;
+  use crate::support::{assert_canvas, test_canvas};
   use picturs::diagram::types::{Config, Edge};
   use picturs::fonts::default_font;
   use picturs::skia::Effect::Solid;
-  use picturs::test::test_canvas;
 
   static TQBF: &str = "the quick brown fox jumps over the lazy dog";
 

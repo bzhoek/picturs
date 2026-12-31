@@ -171,7 +171,7 @@ impl Canvas {
 
     let origin = origin.into();
     let (mut x, mut y) = (0.0, font_height);
-    let mut widths: Vec<scalar> = vec!();
+    let mut widths: Vec<scalar> = vec![];
 
     for word in text.split_whitespace() {
       let (word_width, _word_rect) = self.font.measure_str(word, None);

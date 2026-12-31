@@ -2,6 +2,12 @@
 name = "picturs"
 version = "0.1.0"
 edition = "2021"
+# One test program, so that all tests can share tests/support.rs
+autotests = false
+
+[[test]]
+name = "tests"
+path = "tests/tests.rs"
 
 [features]
 default = []

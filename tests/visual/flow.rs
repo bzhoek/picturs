@@ -1,8 +1,7 @@
 /// See [picturs.pest#continuation] for the grammar
-
 #[cfg(test)]
-mod flow {
-  use picturs::assert_diagram;
+mod tests {
+  use crate::support::assert_diagram;
 
   #[test]
   fn flow_default_is_right() {

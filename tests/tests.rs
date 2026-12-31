@@ -1,7 +1,10 @@
-mod pic {
-  mod nested_pic;
-  mod simple;
-}
+mod support;
+
+mod layout;
+mod shapes;
+mod skia;
+mod trig;
+mod types;
 
 mod visual {
   mod diagram;
@@ -18,5 +21,3 @@ mod doc {
   mod edges;
   mod spacing;
 }
-
-mod shapes;

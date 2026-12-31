@@ -304,18 +304,6 @@ impl Renderer {
     canvas.draw_paragraph(title, origin, rect.width());
   }
 
-  #[allow(dead_code)]
-  fn final_placement(nodes: &mut [Node]) {
-    for node in nodes.iter_mut() {
-      match node {
-        Group(_attrs, used, nodes) => {
-          used.top += 16.;
-          Self::final_placement(nodes);
-        }
-        _ => {}
-      }
-    }
-  }
   fn draw_dot(canvas: &mut Canvas, point: &Point) {
     canvas.paint.set_style(PaintStyle::Fill);
     canvas.paint.set_color(Color::BLACK);

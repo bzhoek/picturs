@@ -106,9 +106,7 @@ impl<'a> Index<'a> {
   }
 
   fn last(&self, shape: ShapeName) -> Option<&(ShapeName, Option<String>, Rect)> {
-    self.shapes.iter().filter(|(name, _, _)| {
-      shape == *name
-    }).next_back()
+    self.shapes.iter().rfind(|(name, _, _)| shape == *name)
   }
 
   pub fn offset_from_rect(rect: &Rect, edge: &Edge, movements: &[Displacement]) -> Rect {
@@ -137,8 +135,8 @@ impl<'a> Index<'a> {
   }
 
   pub fn points_from(&self, start: &Point, source: &Option<ObjectEdge>, movement: &Option<Displacement>, target: &Option<ObjectEdge>, route: bool) -> Vec<Point> {
-    let mut movements = vec!();
-    let mut points = vec!();
+    let mut movements = vec![];
+    let mut points = vec![];
     if let Some(object) = source {
       movements.push(Movement::ObjectStart { object: object.clone() })
     } else {

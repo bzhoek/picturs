@@ -1,6 +1,6 @@
 #[cfg(test)]
-mod edges {
-  use picturs::assert_diagram;
+mod tests {
+  use crate::support::assert_diagram;
 
   #[test]
   fn edge_top_right() {

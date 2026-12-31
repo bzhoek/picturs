@@ -1,15 +1,14 @@
 use skia_safe::{Point, Rect};
 
 #[cfg(test)]
-mod shapes {
+mod tests {
   use std::ops::Add;
 
   use skia_safe::{Color, PaintStyle};
-  use picturs::assert_canvas;
 
+  use crate::support::{assert_canvas, test_canvas};
   use picturs::diagram::edges::{Edge, EdgeFinder};
   use picturs::skia::Canvas;
-  use picturs::test::test_canvas;
   use picturs::trig::angle_at;
 
   use super::*;
@@ -118,13 +117,13 @@ mod shapes {
   fn ellipse_intersect() {
     let shape = EdgeFinder::cylinder(8., 8., 40., 48.);
 
-    let lines = vec![
+    let lines = [
       shape.center_to_edge(45.),
       shape.center_to_edge(225.),
       shape.center_to_edge(275.),
     ];
 
-    let mut canvas = prepare_cylinder_canvas(&shape.bounds, &shape.ellipses, &lines.first().unwrap());
+    let mut canvas = prepare_cylinder_canvas(&shape.bounds, &shape.ellipses, &lines[0]);
 
     lines.iter().for_each(|line| {
       let intersect = shape.intersects(line);
@@ -137,13 +136,13 @@ mod shapes {
     assert_canvas!(canvas);
   }
 
-  fn prepare_cylinder_canvas(rect: &Rect, top: &Vec<Rect>, line: &Edge) -> Canvas {
+  fn prepare_cylinder_canvas(rect: &Rect, top: &[Rect], line: &Edge) -> Canvas {
     let mut canvas = test_canvas((56, 64));
 
     canvas.paint.set_style(PaintStyle::Stroke);
 
     canvas.paint.set_color(Color::BLUE);
-    canvas.rectangle(&rect, 0.);
+    canvas.rectangle(rect, 0.);
 
     canvas.paint.set_color(Color::WHITE);
     canvas.circle(&line.from, 1.);

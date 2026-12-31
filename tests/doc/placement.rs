@@ -1,6 +1,6 @@
 #[cfg(test)]
-mod placement {
-  use picturs::assert_diagram;
+mod tests {
+  use crate::support::assert_diagram;
 
   #[test]
   fn sized() {

@@ -1,6 +1,6 @@
 #[cfg(test)]
-mod hello {
-  use picturs::assert_diagram;
+mod tests {
+  use crate::support::assert_diagram;
 
   #[test]
   fn hello_statements() {

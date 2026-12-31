@@ -6,10 +6,6 @@ use skia_safe::Rect;
 pub mod fonts;
 pub mod skia;
 pub mod diagram;
-pub mod test;
-
-pub mod pic;
-
 pub mod trig;
 
 #[allow(dead_code)]

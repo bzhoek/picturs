@@ -51,8 +51,6 @@ impl<'i> Diagram<'i> {
     let mut index = Index::default();
 
     let cursor = Point::new(0.5, 0.5);
-    let node = Node::Font(config.font.clone());
-    let _ast = vec![node];
     let (ast, bounds) = Self::nodes_from(top.clone(), vec![], &cursor, config, &mut index)?;
     self.nodes = ast;
     self.bounds = bounds;
@@ -303,7 +301,7 @@ impl<'i> Diagram<'i> {
 
     index.add_open(ShapeName::Line, &attrs, rect);
 
-    let shape = Shape::Sline(vec!(start, end), attrs.caption.clone(), attrs.endings.clone());
+    let shape = Shape::Sline(vec![start, end], attrs.caption.clone(), attrs.endings.clone());
     (rect, Node::Open(attrs, rect, shape))
   }
 
