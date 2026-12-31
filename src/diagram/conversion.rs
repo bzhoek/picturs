@@ -41,27 +41,53 @@ impl Conversion {
     pairs.next().map(|p| p.as_str())
   }
 
-  // https://www.rapidtables.com/web/color/RGB_Color.html
-  // https://www.colordic.org/w (Japanese)
+  // The stroke colors of Excalidraw. It has no magenta, so that is a lighter shade of its purple.
   pub(crate) fn color_named(name: &str) -> Option<Color> {
     match name {
-      "black" => Color::BLACK,
+      "black" => Color::new(0xFF1E1E1E),
       "white" => Color::WHITE,
-      "red" => Color::RED,
-      "green" => Color::GREEN,
-      "yellow" => Color::YELLOW,
-      "blue" => Color::BLUE,
-      "cyan" => Color::CYAN,
-      "magenta" => Color::MAGENTA,
-      "brown" => Color::new(0xFFA52A2A),
-      "orange" => Color::new(0xFFFFA500),
-      "pink" => Color::new(0xFFFFC0CB),
-      "purple" => Color::new(0xFF800080),
-      "gray" | "grey" => Color::GRAY,
-      "dgray" | "dgrey" => Color::DARK_GRAY,
+      "red" => Color::new(0xFFE03131),
+      "green" => Color::new(0xFF2F9E44),
+      "yellow" => Color::new(0xFFF08C00),
+      "blue" => Color::new(0xFF1971C2),
+      "cyan" => Color::new(0xFF0C8599),
+      "teal" => Color::new(0xFF099268),
+      "violet" => Color::new(0xFF6741D9),
+      "magenta" => Color::new(0xFFBE4BDB),
+      "brown" => Color::new(0xFF846358),
+      "orange" => Color::new(0xFFE8590C),
+      "pink" => Color::new(0xFFC2255C),
+      "purple" => Color::new(0xFF9C36B5),
+      "gray" | "grey" | "dgray" | "dgrey" => Color::new(0xFF343A40),
       "lgray" => Color::LIGHT_GRAY,
       _ => return None
     }.into()
+  }
+
+  // The background colors of Excalidraw, light enough for black text.
+  // It has no magenta, so that is a darker shade of its purple.
+  // The other missing names are the same as for strokes.
+  fn fill_named(name: &str) -> Option<Color> {
+    match name {
+      "red" => Color::new(0xFFFFC9C9),
+      "green" => Color::new(0xFFB2F2BB),
+      "yellow" => Color::new(0xFFFFEC99),
+      "blue" => Color::new(0xFFA5D8FF),
+      "cyan" => Color::new(0xFF99E9F2),
+      "teal" => Color::new(0xFF96F2D7),
+      "violet" => Color::new(0xFFD0BFFF),
+      "magenta" => Color::new(0xFFDA77F2),
+      "brown" => Color::new(0xFFEADDD7),
+      "orange" => Color::new(0xFFFFD8A8),
+      "pink" => Color::new(0xFFFCC2D7),
+      "purple" => Color::new(0xFFEEBEFA),
+      "gray" | "grey" | "lgray" => Color::new(0xFFE9ECEF),
+      _ => return Self::color_named(name)
+    }.into()
+  }
+
+  pub(crate) fn fill_from(pair: Pair<Rule>) -> Option<Color> {
+    Self::str_for(&pair, Rule::id).and_then(Self::fill_named)
   }
 
   pub(crate) fn color_from(pair: Pair<Rule>) -> Option<Color> {

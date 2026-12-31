@@ -18,6 +18,7 @@ mod visual {
 mod doc {
   mod placement;
   mod align;
+  mod colors;
   mod edges;
   mod spacing;
 }

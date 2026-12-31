@@ -81,7 +81,15 @@ mod colors {
   #[test]
   fn named_color() {
     let color = subject("color red");
-    assert_eq!(color, Some(Color::RED));
+    assert_eq!(color, Some(Color::from(0xFFE03131)));
+  }
+
+  #[test]
+  fn named_fill() {
+    for (string, color) in [("fill red", 0xFFFFC9C9), ("fill gray", 0xFFE9ECEF), ("fill dgray", 0xFF343A40)] {
+      let pair = Conversion::pair_for(Rule::fill, string);
+      assert_eq!(Conversion::fill_from(pair), Some(Color::from(color)), "{string}");
+    }
   }
 
   #[test]

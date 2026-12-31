@@ -117,7 +117,7 @@ mod tests {
     let string = r#"
       continue down-left
       box.left "This goes to the left hand side" color green fill white
-      box.right "While this goes to the right hand side" color magenta fill gray text white .w 2cm right from left.ne
+      box.right "While this goes to the right hand side" color magenta fill dgray text white .w 2cm right from left.ne
       "#;
     assert_diagram!(string);
   }
