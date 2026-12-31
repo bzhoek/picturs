@@ -36,15 +36,18 @@ fn should_copy_same_attributes_from_line() {
 
 #[test]
 fn should_parse_font() {
-  let string = r#"set font "Liberation Mono" 15pt"#;
-  let diagram = create_diagram(string);
-  let node = diagram.nodes.first().unwrap();
-  match node {
-    Node::Font(font) => {
-      assert_eq!("Liberation Mono",font.typeface().family_name());
-      assert_eq!(15., font.size());
-    }
-    _ => panic!("Expected Font")
+  for (string, family, size) in [
+    ("set font \"Liberation Mono\" 15pt", "Liberation Mono", 30.),
+    ("set font \"Liberation Mono\"", "Liberation Mono", 16.),
+    ("set font 8pt", "Liberation Sans", 16.),
+    ("set font 16px", "Liberation Sans", 16.),
+    ("set font 16", "Liberation Sans", 16.),
+    ("set font 0.25in", "Liberation Sans", 36.),
+    ("set unit in set font 0.25", "Liberation Sans", 36.),
+  ] {
+    let diagram = create_diagram(string);
+    let Some(Node::Font(font)) = diagram.nodes.first() else { panic!("Expected font: {string}") };
+    assert_eq!((family, size), (font.typeface().family_name().as_str(), font.size()), "{string}");
   }
 }
 

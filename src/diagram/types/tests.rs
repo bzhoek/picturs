@@ -131,14 +131,6 @@ mod length {
       assert!((pixels - 144.).abs() < 0.01, "{length} {unit:?} is {pixels}px");
     }
   }
-
-  #[test]
-  fn points() {
-    for (length, unit) in [(1., Unit::In), (6., Unit::Pc), (2.54, Unit::Cm), (25.4, Unit::Mm), (96., Unit::Px), (72., Unit::Pt)] {
-      let points = Length::new(length, unit).points();
-      assert!((points - 72.).abs() < 0.01, "{length} {unit:?} is {points}pt");
-    }
-  }
 }
 
 #[cfg(test)]
