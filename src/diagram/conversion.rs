@@ -424,7 +424,11 @@ impl Conversion {
   }
 
   // Close to Pikchr, but in whole pixels because others make the edges blurry
-  pub(crate) fn thickness_from(pair: Pair<Rule>) -> Thickness {
+  pub(crate) fn thickness_from(pair: Pair<Rule>, unit: &Unit) -> Thickness {
+    if pair.clone().into_inner().next().is_some() {
+      let thickness = Self::length_from_(pair, unit, THICKNESS).pixels();
+      return if thickness > 0. { thickness.round().max(1.) } else { 0. };
+    }
     match pair.as_str() {
       "invisible" | "invis" | "nostroke" => 0.0,
       "thin" => 1.0,

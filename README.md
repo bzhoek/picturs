@@ -262,7 +262,7 @@ box "Wraps in the given width" wd 1in fit
 
 ![Shapes that fit their text](tests/snapshots/units-shapes_fit.png)
 
-Lines are 2 pixels thick, `thin` is 1 pixel, `thick` 3, `thicker` 4 and `thickest` 6. These are whole pixels to keep the edges sharp. Arrowheads grow with the thickness of the line.
+Lines are 2 pixels thick, `thin` is 1 pixel, `thick` 3, `thicker` 4 and `thickest` 6. `thickness` takes a size, like `thickness 5px` or `thickness 1mm`, and rounds it to whole pixels to keep the edges sharp. Arrowheads grow with the thickness of the line.
 
 ### Colors
 

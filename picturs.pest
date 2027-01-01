@@ -115,7 +115,7 @@ last_shape = @{ "last" ~ !ASCII_ALPHANUMERIC }
 
 same = { "same" }
 route = { "route" }
-thickness = { "invisible" | "invis" | "nostroke" | "thin" | "normal" | "thicker" | "thickest" | "thick" }
+thickness = { "thickness" ~ size_ | "invisible" | "invis" | "nostroke" | "thin" | "normal" | "thicker" | "thickest" | "thick" }
 effect = { "dotted" | "dashed" | "solid" }
 
 flow_to = { "flow" ~ size_ }

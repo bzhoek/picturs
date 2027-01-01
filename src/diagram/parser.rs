@@ -486,7 +486,7 @@ impl<'i> Diagram<'i> {
       inner.clone().for_each(|pair| match pair.as_rule() {
         Rule::length => line.length = Conversion::length_from(pair, &unit).pixels(),
         Rule::stroke => line.stroke = Conversion::color_from(pair).or(line.stroke),
-        Rule::thickness => line.thickness = Conversion::thickness_from(pair),
+        Rule::thickness => line.thickness = Conversion::thickness_from(pair, &unit),
         Rule::effect => line.effect = Conversion::effect_from(pair),
         _ => warn!("Ignored {:?}", pair)
       });
@@ -517,7 +517,7 @@ impl<'i> Diagram<'i> {
         Rule::padding => shape.padding = Conversion::length_from(pair, unit).pixels(),
         Rule::fill => shape.fill = Conversion::fill_from(pair).unwrap_or(shape.fill),
         Rule::text_color => shape.text = Conversion::color_from(pair).unwrap_or(shape.text),
-        Rule::thickness => shape.thickness = Conversion::thickness_from(pair),
+        Rule::thickness => shape.thickness = Conversion::thickness_from(pair, unit),
         Rule::effect => shape.effect = Conversion::effect_from(pair),
         Rule::height => shape.height = Conversion::length_from(pair, unit).pixels(),
         Rule::width => shape.width = Conversion::length_from(pair, unit).pixels(),

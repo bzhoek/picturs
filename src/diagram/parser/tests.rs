@@ -233,6 +233,9 @@ fn set_changes_lines() {
     ("set line color red dashed line color blue solid", "line color blue"),
     ("set line color red thick dot", "dot"),
     ("set box fill red text blue box fill green", "box fill green text blue"),
+    ("set line thickness 3px line", "line thick"),
+    ("set box thickness 1.5pt box", "box thick"),
+    ("set unit mm set arrow thickness 1 arrow", "arrow thickest"),
   ] {
     assert_eq!(create_diagram(written).nodes, create_diagram(configured).nodes, "{configured}");
   }
