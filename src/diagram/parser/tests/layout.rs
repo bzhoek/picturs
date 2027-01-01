@@ -1,10 +1,13 @@
 //! Expected coordinates are in pixels and follow from the cursor starting at (0.5, 0.5)
 //! and a default shape of 108 x 72.
 
+use skia_safe::textlayout::TextAlign;
 use skia_safe::{Point, Rect};
 
 use super::{find_closed, find_points};
 use crate::diagram::create_diagram;
+use crate::diagram::parser::TEXT_PADDING;
+use crate::skia::Canvas;
 use crate::diagram::types::{Edge, Node, Shape};
 
 const BOXED: [&str; 3] = ["box", "cylinder", "ellipse"];
@@ -146,6 +149,48 @@ fn text_size() {
     let rect = rect_of(string, "a");
     assert_eq!((0.5, 0.5), (rect.left, rect.center_y()), "{string}");
     assert_eq!((width, height), (rect.width(), rect.height()), "{string}");
+  }
+}
+
+#[test]
+fn fit_takes_size_of_text() {
+  // "aaa" is 27 wide
+  for (string, size) in [
+    ("box.a \"aaa\" fit", (39., 30.)),
+    ("box.a fit \"aaa\"", (39., 30.)),
+    ("box.a \"aaa\" \"a\" fit", (39., 50.)),
+    ("box.a \"aaa\" fit sp 8 pd 8", (39., 38.)),
+    ("ellipse.a \"aaa\" fit", (56., 43.)),
+    ("oval.a \"aaa\" fit", (39., 30.)),
+    ("oval.a \"a\" fit", (30., 30.)),
+    ("circle.a \"aaa\" fit", (50., 50.)),
+    ("cylinder.a \"aaa\" fit", (39., 57.)),
+    ("file.a \"aaa\" fit", (39., 74.)),
+    ("box.a \"aaa bbb ccc ddd\" wd 40 fit", (40., 90.)),
+    ("box.a \"aaa\" wd 100 fit", (100., 30.)),
+    ("box.a \"aaa\" ht 100 fit", (39., 100.)),
+    ("box.a fit", (108., 72.)),
+    ("box \"aaa\" fit box.a same \"b\"", (39., 30.)),
+    ("box wd 100 ht 60 box.a same \"aaa\" fit", (39., 30.)),
+  ] {
+    let nodes = create_diagram(string).nodes;
+    let rect = find_closed(&nodes, "a").unwrap();
+    assert_eq!(size, (rect.width(), rect.height()), "{string}");
+  }
+  assert_eq!(39.5 + 8., rect_of("box \"aaa\" fit sp 8 box.b", "b").left);
+}
+
+#[test]
+fn fitted_text_does_not_wrap() {
+  let canvas = Canvas::new((1, 1), None);
+  let words = "AVATAR To. fi Wavy LT lorem ipsum dolor sit amet, consectetur adipiscing elit 日本語 ".repeat(8);
+  for length in 1..60 {
+    let title: String = words.chars().take(length * 10).collect();
+    let string = format!("box.a \"{title}\" fit");
+    let rect = rect_of(&string, "a");
+    let paragraph = canvas.paragraph(&title, rect.width() - 2. * TEXT_PADDING, TextAlign::Center);
+    assert_eq!(1, paragraph.line_number(), "{title}");
+    assert_eq!(30., rect.height(), "{title}");
   }
 }
 

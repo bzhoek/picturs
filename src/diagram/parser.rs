@@ -3,6 +3,7 @@ use pest::iterators::{Pair, Pairs};
 use pest::Parser;
 use pest_derive::Parser;
 use skia_safe::{Color, ISize, Point, Rect, Size};
+use std::f32::consts::SQRT_2;
 use std::ops::Add;
 use std::path::Path;
 
@@ -199,7 +200,8 @@ impl<'i> Diagram<'i> {
     let mut attrs = ClosedAttributes::from(pair, config, defaults);
     attrs.copy_same(index.last_closed(&name));
 
-    let (paragraph, mut size) = Self::paragraph_sized(attrs.title.as_deref(), attrs.size(defaults), config);
+    let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config)
+      .unwrap_or_else(|| Self::paragraph_sized(attrs.title.as_deref(), attrs.size(defaults), config));
     if name == ShapeName::Circle {
       size.width = size.height;
     }
@@ -217,9 +219,10 @@ impl<'i> Diagram<'i> {
     attrs.copy_same(index.last_closed(&ShapeName::Box));
 
     let direction = config.continuation.direction;
-    let rect = Self::adjust_rect(&Rect::from_size(attrs.size(&config.rectangle)), direction, -attrs.space);
-
-    let (paragraph, size) = Self::paragraph_sized(attrs.title.as_deref(), rect.size(), config);
+    let (paragraph, size) = Self::paragraph_fitted(&mut attrs, &Shape::Rectangle, config).unwrap_or_else(|| {
+      let rect = Self::adjust_rect(&Rect::from_size(attrs.size(&config.rectangle)), direction, -attrs.space);
+      Self::paragraph_sized(attrs.title.as_deref(), rect.size(), config)
+    });
     let mut inner = Rect::from_point_and_size(*cursor, size);
     inner.bottom += attrs.padding; // for text
 
@@ -478,6 +481,40 @@ impl<'i> Diagram<'i> {
     (paragraph, Size::new(size.width, height))
   }
 
+  /// Sets the size that is not given explicitly, so that `same` can repeat it
+  fn paragraph_fitted(attrs: &mut ClosedAttributes, shape: &Shape, config: &Config) -> Option<(Option<Paragraph>, Size)> {
+    let title = attrs.title.as_deref().filter(|_| attrs.fit)?;
+    let lines = title.split('\n');
+    let (width, text_height) = match attrs.width {
+      Some(width) => (width, lines.map(|line| config.measure_strings(line, width - 2. * TEXT_PADDING).1).sum()),
+      None => {
+        let widest = lines.clone().map(|line| fonts::measure(line, &config.font)).fold(0., f32::max);
+        (widest.ceil() + FIT_SPACE.0, lines.count() as f32 * fonts::line_height(&config.font))
+      }
+    };
+    let height = text_height + FIT_SPACE.1;
+    let (width, height) = match shape {
+      Shape::Circle => {
+        let diameter = width.hypot(height).ceil();
+        (diameter, diameter)
+      }
+      // Pikchr treats it like a box, and then the outline runs through the first and last letter
+      Shape::Ellipse => ((width * SQRT_2).ceil(), (height * SQRT_2).ceil()),
+      Shape::Oval => (width.max(height), height),
+      // The text is below the ellipse at the top, and a bit below the center
+      Shape::Cylinder => (width, height + (attrs.radius * 2.5).ceil()),
+      // The text stays in the center, so the fold takes space at both sides
+      Shape::File => (width, height + (attrs.radius * 2.).ceil()),
+      _ => (width, height)
+    };
+
+    let size = Size::new(attrs.width.unwrap_or(width), attrs.height.unwrap_or(height).max(text_height));
+    let paragraph = Paragraph { text: title.into(), widths: vec![], height: text_height, size };
+    attrs.width = Some(size.width);
+    attrs.height = Some(size.height);
+    Some((Some(paragraph), size))
+  }
+
   fn adjust_topleft(continuation: &Continuation, used: &mut Rect) {
     continuation.start.offset(used);
   }
@@ -544,6 +581,8 @@ impl<'i> Diagram<'i> {
 }
 
 pub const TEXT_PADDING: f32 = 4.;
+// Pikchr adds 0.08in to the width and 0.07in to the height, rounded here to whole pixels
+const FIT_SPACE: (f32, f32) = (12., 10.);
 
 #[allow(dead_code)]
 pub fn dump_nested(level: usize, pairs: Pairs<Rule>) {

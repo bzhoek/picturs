@@ -147,6 +147,15 @@ The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/
 
 An inch is 144 pixels, and text is 16 pixels high. That is the same as `set font 8pt`, because a point is 2 pixels. Lines of text are 20 pixels apart, and that distance grows with the size of the font.
 
+Text wraps inside a closed shape, and makes it higher when needed. `fit` makes the shape as large as its text instead. Together with a width, the text wraps and only the height fits:
+
+```
+box "Fits a long line of text" fit
+box "Wraps in the given width" wd 1in fit
+```
+
+![Shapes that fit their text](tests/snapshots/units-shapes_fit.png)
+
 Lines are 2 pixels thick, `thin` is 1 pixel, `thick` 3, `thicker` 4 and `thickest` 6. These are whole pixels to keep the edges sharp. Arrowheads grow with the thickness of the line.
 
 ### Colors
