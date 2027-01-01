@@ -10,7 +10,7 @@ use crate::fonts::{self, default_font};
 use skia_safe::{scalar, Color, Font, Point, Rect, Size, Vector};
 
 use crate::diagram::parser::TEXT_PADDING;
-use crate::diagram::route::Heading;
+use crate::diagram::route::{without_straight_points, Heading};
 use crate::diagram::types::EdgeDirection::{Horizontal, Vertical};
 use crate::skia::{file_fold, Effect};
 use crate::trig::{x_from_degrees, y_from_degrees};
@@ -99,6 +99,38 @@ impl Caption {
       let up = 0.5 + caption.caption_edge.y;
       caption.place_in_rect(used).with_offset((0., height(before) * (1. - up) - height(&after[1..]) * up))
     }).collect()
+  }
+
+  /// The center of a line with corners can be far from it, so captions for the center go to its middle segment
+  pub fn place_along(captions: &[Caption], used: &Rect, points: &[Point]) -> Vec<Rect> {
+    let placed = Self::place_all(captions, used);
+    let corners = without_straight_points(points.to_vec());
+    let Some((from, to)) = Self::middle_segment(&corners).filter(|_| corners.len() > 2) else { return placed };
+
+    let is_centered = |caption: &Caption| caption.rect_edge.tuple() == (0., 0.);
+    let centered: Vec<Caption> = captions.iter().filter(|caption| is_centered(caption)).cloned().map(|mut caption| {
+      // Above or below the middle of a vertical segment is on the line
+      if from.x == to.x && caption.caption_edge.y != 0. {
+        caption.caption_edge = if caption.caption_edge.y > 0. { Edge::left() } else { Edge::right() };
+      }
+      caption
+    }).collect();
+    let mut along = Self::place_all(&centered, &Rect::from_point_and_size((from + to) * 0.5, (0., 0.))).into_iter();
+    captions.iter().zip(placed)
+      .map(|(caption, rect)| if is_centered(caption) { along.next().unwrap_or(rect) } else { rect })
+      .collect()
+  }
+
+  /// The segment that has the point halfway the length of the line
+  fn middle_segment(points: &[Point]) -> Option<(Point, Point)> {
+    let length = |line: &[Point]| (line[1] - line[0]).length();
+    let half = points.windows(2).map(length).sum::<f32>() / 2.;
+    let mut passed = 0.;
+    points.windows(2).find(|line| {
+      passed += length(line);
+      // Exactly halfway can be a corner
+      passed >= half - 0.01
+    }).map(|line| (line[0], line[1]))
   }
 
   fn is_at_same_place(&self, other: &Caption, used: &Rect) -> bool {
