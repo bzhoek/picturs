@@ -51,7 +51,7 @@ color = _{ ( id | rgb) }
 rgb = ${ "#" ~ ASCII_HEX_DIGIT{6} }
 
 // open shapes
-arrow = { "arrow" ~ open_attributes }
+arrow = { "arrow" ~ identified? ~ open_attributes }
 line = { "line" ~ identified? ~ open_attributes }
 sline = { "sline" ~ identified? ~ open_attributes }
 path = { "path" ~ identified? ~ path_attributes }
