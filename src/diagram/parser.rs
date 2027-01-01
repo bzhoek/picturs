@@ -14,7 +14,7 @@ use crate::diagram::conversion::Conversion;
 use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, Config, Continuation, Displacement, EdgeDirection, Ending, Endings, Node, Paragraph, Shape, ShapeConfig, StyledText, Unit, ARC_RADIUS, BLOCK_PADDING, HEIGHT, THICKNESS};
+use crate::diagram::types::{Caption, Config, Continuation, Displacement, EdgeDirection, Ending, Endings, Movement, Node, Paragraph, Shape, ShapeConfig, StyledText, Unit, ARC_RADIUS, BLOCK_PADDING, HEIGHT, THICKNESS};
 use crate::fonts;
 use crate::skia::Canvas;
 
@@ -327,7 +327,10 @@ impl<'i> Diagram<'i> {
 
     let movement = attrs.total_movement()
       .or_else(|| attrs.target.is_none().then(|| Self::default_movement(&config.continuation, attrs.length)));
-    let points = index.points_from(cursor, &attrs.source, movement, &attrs.target, attrs.route);
+    let mut points = index.points_from(cursor, &attrs.source, movement, &attrs.target, attrs.route);
+    if attrs.chop {
+      index.chop(&mut points, attrs.source.as_ref(), attrs.target.as_ref());
+    }
     let rect = Bounds::bounds_from_points(&points);
     index.add_open(name, &attrs, rect);
 
@@ -355,12 +358,15 @@ impl<'i> Diagram<'i> {
     let end = index.point_index(attrs.target.as_ref(), &[])
       .unwrap_or_else(|| start + attrs.total_movement().unwrap_or_else(|| Self::default_movement(&config.continuation, attrs.length)));
 
-    let mut rect = Rect::from_point_and_size(start, (0, 0));
-    Bounds::bounds_from_point(&mut rect, &end);
+    let mut points = vec![start, end];
+    if attrs.chop {
+      index.chop(&mut points, attrs.source.as_ref(), attrs.target.as_ref());
+    }
+    let rect = Bounds::bounds_from_points(&points);
 
     index.add_open(ShapeName::Line, &attrs, rect);
 
-    let shape = Shape::Sline(vec![start, end], attrs.captions.clone(), attrs.endings.clone());
+    let shape = Shape::Sline(points,attrs.captions.clone(), attrs.endings.clone());
     (rect, Node::Open(attrs, rect, shape))
   }
 
@@ -370,6 +376,13 @@ impl<'i> Diagram<'i> {
     let start = attrs.source.as_ref().and_then(|source| index.point_from(source)).unwrap_or(*cursor);
     let mut points = index.points_from_movements(&start, &attrs.movements);
     points.extend(attrs.target.as_ref().and_then(|target| index.point_from(target)));
+    if attrs.chop {
+      let last = attrs.movements.last().and_then(|movement| match movement {
+        Movement::ObjectEnd { object } => Some(object),
+        _ => None
+      });
+      index.chop(&mut points, attrs.source.as_ref(), attrs.target.as_ref().or(last));
+    }
     let used = Bounds::bounds_from_points(&points);
     index.insert_shape(ShapeName::Path, attrs.id, used);
 

@@ -136,7 +136,6 @@ impl Canvas {
     self.path.cubic_to((cp1x, cp1y), (cp2x, cp2y), (x, y));
   }
 
-  #[allow(dead_code)]
   pub fn close_path(&mut self) {
     self.path.close();
   }

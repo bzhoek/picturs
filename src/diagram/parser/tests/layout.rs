@@ -579,6 +579,53 @@ fn ids_can_have_underscores() {
 }
 
 #[test]
+fn chop_ends_at_the_outline() {
+  for shape in ["box", "circle", "cylinder", "diamond", "ellipse", "file", "oval", "box rad 10", "group { box }"] {
+    let (name, rest) = shape.split_once(' ').unwrap_or((shape, ""));
+    let shapes = format!("{name}.a {rest} {name}.b 2cm right from a.e {rest}");
+    // Straight to the side, so the same as an explicit edge
+    let edges = points_of(&format!("{shapes} line from a.e to b.w"));
+    for (edge, chopped) in edges.iter().zip(points_of(&format!("{shapes} line from a to b chop"))) {
+      assert!((edge.0 - chopped.0).hypot(edge.1 - chopped.1) < 0.02, "{shape} {edge:?} {chopped:?}");
+    }
+
+    for (x, y) in [(300., 100.), (-300., 250.), (40., -400.), (-200., -90.)] {
+      let movement = |length: f32, positive, negative| format!("{}px {}", length.abs(), if length > 0. { positive } else { negative });
+      let string = format!("{name}.a {rest} line from a {} {} chop", movement(x, "right", "left"), movement(y, "down", "up"));
+      let center = rect_of(&string, "a").center();
+      let (start, end) = (points_of(&string)[0], points_of(&string)[1]);
+      let (dx, dy) = (start.0 - center.x, start.1 - center.y);
+      assert!((dx * y - dy * x).abs() / x.hypot(y) < 0.1, "{string} bends");
+      assert_eq!((center.x + x, center.y + y), end, "{string}");
+      assert!(dx.hypot(dy) > 25., "{string}");
+    }
+  }
+}
+
+#[test]
+fn chop_of_exact_shapes() {
+  let start = |string: &str| points_of(string)[0];
+  // The centers are at (54.5, 0.5) and (36.5, 0.5)
+  assert_eq!((90.5, 36.5), start("box.a line from a 200px right 200px down chop"));
+  assert_eq!((58.1, 29.3), start("circle.a line from a 300px right 400px down chop"));
+  // Half of the diamond is 72 by 54 around (72.5, 0.5), and 1 / (1 / 72 + 1 / 54) is 30.86
+  assert_eq!((103.36, 31.36), start("diamond.a line from a 200px right 200px down chop"));
+}
+
+#[test]
+fn chop_leaves_other_ends_alone() {
+  let boxes = "box.a box.b 2cm right 2cm down from a.se";
+  for line in ["line from a.n to b.s", "arrow from a.e to b.1:", "sline from a.c 10px right", "line 3cm up", "path from a.n 1cm up to b.n"] {
+    assert_eq!(points_of(&format!("{boxes} {line}")), points_of(&format!("{boxes} {line} chop")), "{line}");
+  }
+  for end in ["to b", "end b"] {
+    let points = points_of(&format!("{boxes} path from a 3cm down {end} chop"));
+    assert_eq!((54.5, 36.5), points[0], "{end}");
+    assert!((rect_of(boxes, "b").left - points[2].0).abs() < 0.02, "{end}");
+  }
+}
+
+#[test]
 fn same_repeats_size() {
   for shape in ["box", "cylinder", "diamond", "ellipse", "file", "oval"] {
     let string = format!("{shape} wd 100 ht 60 {shape}.b same");

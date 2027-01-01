@@ -60,11 +60,11 @@ sline = { "sline" ~ identified? ~ open_attributes }
 path = { "path" ~ identified? ~ path_attributes }
 
 open_attributes = { open_attribute* }
-open_attribute = _{ stroke | length | source | target | rel_movement | caption | endings | same | route | thickness | effect }
+open_attribute = _{ stroke | length | source | target | rel_movement | caption | endings | same | route | chop | thickness | effect }
 
 // `to` is a point along a path, so it must be tried before `target`, where it is the end
 path_attributes = { path_attribute* }
-path_attribute = _{ abs_movement | open_attribute }
+path_attribute = _{ abs_movement | close | fill | open_attribute }
 
 arc = { "arc" ~ identified? ~ arc_attributes }
 arc_attributes = { arc_attribute* }
@@ -118,6 +118,8 @@ last_shape = @{ "last" ~ !id_char }
 
 same = { "same" }
 route = { "route" }
+chop = { "chop" }
+close = { "close" }
 thickness = { "thickness" ~ size_ | "invisible" | "invis" | "nostroke" | "thin" | "normal" | "thicker" | "thickest" | "thick" }
 effect = { "dotted" | "dashed" | "solid" }
 
