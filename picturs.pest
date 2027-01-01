@@ -104,7 +104,7 @@ location = { edge_point? ~ (rel_movement+ ~ (last_object | from_object | nth_obj
 rel_movement = { offset ~ direction }
 offset = { size_ }
 direction = { "up" | "down" | "left" | "right" }
-last_object = { "last" ~ object_fraction }
+last_object = { "last" ~ fraction? ~ !nth_shape ~ object_edge }
 from_object = { "from" ~ object_fraction }
 nth_object = { &(fraction? ~ nth_shape) ~ object_fraction }
 
@@ -124,8 +124,9 @@ dot_attributes = { dot_attribute* }
 dot_attribute = _{ source | stroke | radius | same | caption }
 
 object_edge = ${ (nth_shape | id) ~ edge_point? }
-// on one line, because `first` can also be an id at the end of a statement, with a `box` on the next line
-nth_shape = @{ ordinal ~ (" " | "\t")+ ~ shape_type ~ !ASCII_ALPHANUMERIC }
+// on one line, because `first` and `last` can also be an id at the end of a statement, with a `box` on the next line
+nth_shape = @{ (ordinal ~ blank ~ "last" | ordinal | "last") ~ blank ~ shape_type ~ !ASCII_ALPHANUMERIC }
+blank = _{ (" " | "\t")+ }
 ordinal = _{ "first" | ASCII_DIGIT+ ~ ("st" | "nd" | "rd" | "th") }
 shape_type = _{ "arc" | "box" | "group" | "ellipse" | "cylinder" | "circle" | "diamond" | "file" | "text" | "oval" }
 edge_point = ${ "." ~ (compass | hours | degrees) }

@@ -244,20 +244,26 @@ impl<'a> Index<'a> {
     self.point_index(Some(edge), &[])
   }
 
-  /// Find a shape by id, or by its position among the shapes of a type, like `2nd box`
+  /// Find a shape by id, or by its position among the shapes of a type, like `2nd box` or `2nd last box`
   pub(crate) fn find_id(&self, other: &str) -> Option<&IndexedShape> {
-    match other.split_once([' ', '\t']) {
-      Some((ordinal, name)) => self.find_nth(ordinal, ShapeName::some(name.trim_start())?),
-      None => self.shapes.iter().find(|shape| shape.id.as_deref() == Some(other))
+    match other.split_whitespace().collect::<Vec<_>>()[..] {
+      ["last", name] => self.shapes_named(name)?.next_back(),
+      [ordinal, "last", name] => self.shapes_named(name)?.rev().nth(Self::offset_of(ordinal)?),
+      [ordinal, name] => self.shapes_named(name)?.nth(Self::offset_of(ordinal)?),
+      _ => self.shapes.iter().find(|shape| shape.id.as_deref() == Some(other))
     }
   }
 
-  fn find_nth(&self, ordinal: &str, name: ShapeName) -> Option<&IndexedShape> {
-    let position: usize = match ordinal {
-      "first" => 1,
-      _ => ordinal.trim_end_matches(char::is_alphabetic).parse().ok()?
-    };
-    self.shapes.iter().filter(|shape| shape.name == name).nth(position.checked_sub(1)?)
+  fn shapes_named(&self, name: &str) -> Option<impl DoubleEndedIterator<Item=&IndexedShape>> {
+    let name = ShapeName::some(name)?;
+    Some(self.shapes.iter().filter(move |shape| shape.name == name))
+  }
+
+  fn offset_of(ordinal: &str) -> Option<usize> {
+    match ordinal {
+      "first" => Some(0),
+      _ => ordinal.trim_end_matches(char::is_alphabetic).parse::<usize>().ok()?.checked_sub(1)
+    }
   }
 
   pub fn point_from_rect(rect: &Rect, edge: &Edge, displacements: &[Displacement]) -> Point {

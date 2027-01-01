@@ -122,6 +122,10 @@ fn location_from_nth_shape() {
     ("10 down 3rd box.se", "10 down from d.se"),
     ("10 right 1st circle", "10 right from b.e"),
     (".nw 10 right 20 down 1/4 2nd box.s", ".nw 10 right 20 down from 1/4 c.s"),
+    ("10 down from last box", "10 down from d.s"),
+    ("10 down 1st last box", "10 down from d.s"),
+    ("10 down 2nd last box", "10 down from c.s"),
+    ("10 down from 3rd \t last  box.se", "10 down from a.se"),
     (".n at first box.s", ".n at from a.s"),
     (".n at from first box.s", ".n at from a.s"),
   ] {
@@ -138,6 +142,9 @@ fn connection_to_nth_shape() {
     ("line from 1st circle to 1/4 2nd box.n", "line from b to 1/4 c.n"),
     ("sline from first box.e end 1st circle.w", "sline from a.e end b.w"),
     ("arrow from 1st circle.s to 2nd box.ne", "arrow from b.s to c.ne"),
+    ("arrow from last box.e to 2nd last box.e", "arrow from c.e to a.e"),
+    ("line from 1/4 last box.n to last circle", "line from 1/4 c.n to b"),
+    ("path from first box.s to last circle.s to last box.n", "path from a.s to b.s to c.n"),
   ] {
     assert_eq!(points_of(&format!("{shapes} {by_id}")), points_of(&format!("{shapes} {by_position}")), "{by_position}");
   }
@@ -160,9 +167,11 @@ fn path_between_shapes() {
 }
 
 #[test]
-fn first_is_still_an_id() {
-  let string = "box.a box.first 1cm right line from first\nbox";
-  assert_eq!(points_of("box.a box.b 1cm right line from b\nbox"), points_of(string));
+fn first_and_last_are_still_ids() {
+  for id in ["first", "last"] {
+    let string = format!("box.a box.{id} 1cm right line from {id}\nbox");
+    assert_eq!(points_of("box.a box.b 1cm right line from b\nbox"), points_of(&string), "{id}");
+  }
 }
 
 #[test]

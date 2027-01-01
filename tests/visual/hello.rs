@@ -26,9 +26,8 @@ mod tests {
       box "3rd box" 1cm down 2nd box
       arrow from first box.e to first circle.w
       arrow from 1st circle.e to 2nd box.w
-      move to first oval.e
-      path to 1st circle.s to 3rd box.w
-      dot at 2nd box.ne color blue rad 4pt
+      path from last oval.e to 1st circle.s to last box.w
+      dot at 2nd last box.ne color blue rad 4pt
       "#;
     assert_diagram!(string);
   }

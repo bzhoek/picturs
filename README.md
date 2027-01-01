@@ -141,7 +141,7 @@ circle "circle" .w 2cm right from a.e
 oval "oval" .nw 1cm down last box.sw
 ```
 
-Shapes without an `id` can also be found by counting: `first box` is the same as `1st box`, followed by `2nd box`, `3rd box` and so on. Shapes inside a `group` count too, and a `group` itself comes after its content. This also works for connections, where `last box` does not:
+Shapes without an `id` can also be found by counting: `first box` is the same as `1st box`, followed by `2nd box`, `3rd box` and so on. `last box` and `2nd last box` count back from the end. Shapes inside a `group` count too, and a `group` itself comes after its content. This also works for connections:
 
 ```pic
 box "1st box"
@@ -149,7 +149,7 @@ circle "circle" 2cm right
 box "2nd box" 2cm right
 oval "oval" 1cm down first box
 arrow from first box.e to first circle.w
-arrow from 1st circle.e to 2nd box.w
+arrow from last circle.e to last box.w
 ```
 
 ![Counting shapes](tests/snapshots/hello-nth_shape.png)
