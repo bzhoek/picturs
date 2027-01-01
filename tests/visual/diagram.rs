@@ -205,6 +205,21 @@ mod tests {
   }
 
   #[test]
+  fn set_defaults() {
+    let string = r#"
+      set oval wd 2cm ht 1cm color blue fill blue
+      set line ln 1cm thick
+      set arrow color red
+      oval "start"
+      arrow
+      oval "middle"
+      line
+      oval "end"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn diagonal_lines() {
     let string = r#"
       box.a "A"

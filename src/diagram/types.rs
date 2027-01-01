@@ -164,7 +164,8 @@ pub struct Config {
   pub(crate) group: ShapeConfig,
   pub(crate) continuation: Continuation,
   pub(crate) unit: Unit,
-  pub(crate) line: Length,
+  pub(crate) line: LineConfig,
+  pub(crate) arrow: LineConfig,
   pub(crate) circle: ShapeConfig,
   pub(crate) dot: Length,
   pub(crate) ellipse: ShapeConfig,
@@ -186,7 +187,24 @@ pub struct ShapeConfig {
   pub(crate) radius: f32,
   pub(crate) space: f32,
   pub(crate) stroke: Color,
+  pub(crate) fill: Color,
+  pub(crate) text: Color,
+  pub(crate) thickness: Thickness,
   pub(crate) effect: Effect,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LineConfig {
+  pub(crate) length: f32,
+  pub(crate) stroke: Option<Color>,
+  pub(crate) thickness: Thickness,
+  pub(crate) effect: Effect,
+}
+
+impl Default for LineConfig {
+  fn default() -> Self {
+    Self { length: LINE.pixels(), stroke: None, thickness: THICKNESS, effect: Effect::default() }
+  }
 }
 
 impl Default for ShapeConfig {
@@ -204,6 +222,9 @@ impl ShapeConfig {
       radius: 0.,
       space: 0.,
       stroke: color,
+      fill: Color::TRANSPARENT,
+      text: Color::BLACK,
+      thickness: THICKNESS,
       effect: Effect::default(),
     }
   }
@@ -235,7 +256,8 @@ impl Config {
         ..Default::default()
       },
       ellipse: ShapeConfig::default(),
-      line: LINE,
+      line: LineConfig::default(),
+      arrow: LineConfig::default(),
       oval: ShapeConfig {
         width: OVAL_WIDTH.pixels(),
         ..Default::default()
@@ -248,9 +270,7 @@ impl Config {
         width: HEIGHT.pixels(),
         height: WIDTH.pixels(),
         radius: FILE_FOLD.pixels(),
-        space: 0.0,
-        stroke: Color::BLACK,
-        effect: Effect::default(),
+        ..Default::default()
       },
       font: default_font(),
     }
