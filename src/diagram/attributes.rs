@@ -12,6 +12,7 @@ pub(crate) type EdgeMovement = (Edge, Vec<Displacement>, ObjectEdge);
 pub struct ClosedAttributes<'a> {
   pub(crate) id: Option<&'a str>,
   pub(crate) same: bool,
+  pub(crate) fit: bool,
   pub(crate) width: Option<f32>,
   pub(crate) height: Option<f32>,
   pub(crate) padding: f32,
@@ -56,6 +57,7 @@ impl<'a> ClosedAttributes<'a> {
       match pair.as_rule() {
         Rule::string => strings.push(Conversion::string_from(pair)),
         Rule::same => self.same = true,
+        Rule::fit => self.fit = true,
         Rule::height => self.height = Conversion::length_from_(pair, &config.unit, shape.height).pixels().into(),
         Rule::width => self.width = Conversion::length_from_(pair, &config.unit, shape.width).pixels().into(),
         Rule::padding => self.padding = Conversion::length_from(pair, &config.unit).pixels(),
@@ -82,7 +84,7 @@ impl<'a> ClosedAttributes<'a> {
   }
 
   pub(crate) fn copy_same(&mut self, last: Option<&ClosedAttributes>) {
-    let Some(last) = last.filter(|_| self.same) else { return };
+    let Some(last) = last.filter(|_| self.same && !self.fit) else { return };
     self.width = self.width.or(last.width);
     self.height = self.height.or(last.height);
   }

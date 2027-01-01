@@ -14,6 +14,26 @@ mod tests {
   }
 
   #[test]
+  fn shapes_fit() {
+    let string = r#"
+      box "Fits a long line of text" fit
+      arrow
+      oval "Oval" fit
+      arrow
+      cylinder "Cylinder" "of two lines" fit
+      arrow
+      file "File" "of two lines" fit
+      arrow
+      circle "Circle" fit
+      arrow
+      ellipse "An ellipse" fit
+      arrow
+      box "Wraps in the given width" wd 1in fit
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn text_fit() {
     let string = r#"
       set font "Liberation Mono"
