@@ -282,6 +282,8 @@ mod tests {
       arrow "continues" color red
       line from b.w to a.s
       arrow ln 1cm color blue
+      arrow from a.n to 1/4 b.n dashed
+      box "1cm up" 1cm up
       "#;
     assert_diagram!(string);
   }

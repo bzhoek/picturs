@@ -755,6 +755,34 @@ fn next_shape_continues_at_end_of_line() {
 }
 
 #[test]
+fn distance_counts_from_end_of_line() {
+  let left = |string: &str| {
+    let rect = rect_of(string, "c");
+    (rect.left, rect.center_y())
+  };
+  let boxes = "box.a box.b 100px right 200px down from a.se";
+  let (a, b) = (rect_of(boxes, "a"), rect_of(boxes, "b"));
+  for shape in ["line", "arrow", "sline", "arc"] {
+    let lines = format!("{boxes} {shape}.l from a.e to b.n");
+    assert_eq!((b.center_x() + 30., b.top), left(&format!("{lines} box.c 30px right")), "{shape}");
+    assert_eq!((b.center_x() + 30., b.top + 20.), left(&format!("{lines} box.c .w 30px right 20px down")), "{shape}");
+
+    let below = rect_of(&format!("{lines} box.c 30px down"), "c");
+    assert_eq!((b.center_x(), b.top + 30.), (below.center_x(), below.top), "{shape}");
+
+    let backwards = format!("{boxes} {shape} from b.n to a.e box.c 30px right");
+    assert_eq!((a.right + 30., a.center_y()), left(&backwards), "{shape}");
+  }
+  for shape in ["line", "arrow"] {
+    // The middle of the side of the rectangle around the line
+    let side = (b.center_x() + 30., (a.center_y() + b.top) / 2.);
+    for object in ["l.e", "last line.e", "last arrow.e"].iter().filter(|object| !object.starts_with("last") || object.contains(shape)) {
+      assert_eq!(side, left(&format!("{boxes} {shape}.l from a.e to b.n box.c 30px right from {object}")), "{shape} {object}");
+    }
+  }
+}
+
+#[test]
 fn next_shape_goes_beside_a_path() {
   for path in ["path 10px right 20px down", "path 10px right 20px down close"] {
     let rect = rect_of(&format!("{path} box.a"), "a");

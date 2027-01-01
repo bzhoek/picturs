@@ -298,7 +298,7 @@ impl<'i> Diagram<'i> {
       }
     };
     let rect = arc.bounds();
-    index.add_open(ShapeName::Arc, &attrs, rect);
+    index.add_line(ShapeName::Arc, &attrs, rect, arc.end);
 
     let shape = Shape::Arc(arc, attrs.captions.clone(), attrs.endings.clone());
     (Self::used_with_captions(&attrs.captions, rect), Node::Open(attrs, rect, shape))
@@ -334,7 +334,7 @@ impl<'i> Diagram<'i> {
       index.chop(&mut points, attrs.source.as_ref(), attrs.target.as_ref());
     }
     let rect = Bounds::bounds_from_points(&points);
-    index.add_open(name, &attrs, rect);
+    index.add_line(name, &attrs, rect, points[points.len() - 1]);
 
     (attrs, points, rect)
   }
@@ -366,7 +366,7 @@ impl<'i> Diagram<'i> {
     }
     let rect = Bounds::bounds_from_points(&points);
 
-    index.add_open(ShapeName::Line, &attrs, rect);
+    index.add_line(ShapeName::Line, &attrs, rect, points[points.len() - 1]);
 
     let shape = Shape::Sline(points,attrs.captions.clone(), attrs.endings.clone());
     (rect, Node::Open(attrs, rect, shape))

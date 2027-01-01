@@ -149,7 +149,7 @@ The first part determines the direction: `right-top` is the same as `top` and fl
 
 `flow` with a length leaves space before the next shape, as in `flow 1cm`.
 
-After a `line`, `sline`, `arrow` or `arc` the next shape continues at its end, in every direction. A `path` can be the outline of a shape, so it continues at the edge like other shapes.
+After a `line`, `sline`, `arrow` or `arc` the next shape continues at its end, in every direction. A distance without `from`, as in `box 1cm right`, counts from there too. A `path` can be the outline of a shape, so it continues at the edge like other shapes.
 
 ## Spacing
 
