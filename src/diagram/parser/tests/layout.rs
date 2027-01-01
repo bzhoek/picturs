@@ -151,6 +151,71 @@ fn connection_to_nth_shape() {
 }
 
 #[test]
+fn location_at_shape() {
+  for (at, equal) in [
+    ("at a", "at from a"),
+    ("at a.s", "at from a.s"),
+    (".nw at a.se", ".nw at from a.se"),
+    (".n at 1/4 a.s", ".n at from 1/4 a.s"),
+    ("at box", "at last box"),
+    ("at circle.n", "at last circle.n"),
+  ] {
+    let string = |location: &str| format!("box.a circle.b oval.c {location}");
+    assert_eq!(rect_of(&string(equal), "c"), rect_of(&string(at), "c"), "{at}");
+  }
+  assert_eq!(ltrb(0.5, 0.5, 108.5, 72.5), rect_of("box.a box.b at a.s", "b"));
+}
+
+#[test]
+fn location_from_open_shape() {
+  for shape in ["line", "arrow", "dot", "path", "arc"] {
+    let attributes = match shape {
+      "dot" => "at a.s",
+      "path" => "from a.s 20 down",
+      _ => "from a.s to b.s",
+    };
+    for (by_position, by_id) in [
+      ("10 down last {}", "10 down from c.s"),
+      ("10 right from first {}.ne", "10 right from c.ne"),
+      (".nw at 1st {}.se", ".nw at from c.se"),
+    ] {
+      let string = |location: &str| format!("box.a circle.b 50 right {shape}.c {attributes} text \"x\" box.d {}", location.replace("{}", shape));
+      assert_eq!(rect_of(&string(by_id), "d"), rect_of(&string(by_position), "d"), "{}", string(by_position));
+    }
+  }
+}
+
+#[test]
+fn last_shape_of_any_type() {
+  let shapes = "box.a circle.b 50 right";
+  for (by_last, by_id) in [
+    ("line from last.e to first box.e", "line from b.e to a.e"),
+    ("line from last to a", "line from b to a"),
+    ("path from a.s to 1/4 last.s", "path from a.s to 1/4 b.s"),
+    ("move to last.s line", "move to b.s line"),
+  ] {
+    assert_eq!(points_of(&format!("{shapes} {by_id}")), points_of(&format!("{shapes} {by_last}")), "{by_last}");
+  }
+  for (by_last, by_id) in [
+    ("10 down last", "10 down"),
+    ("10 down from last", "10 down"),
+    ("10 down last.sw", "10 down from b.sw"),
+    (".nw at last.se", ".nw at from b.se"),
+    (".n at 1/4 last.s", ".n at from 1/4 b.s"),
+  ] {
+    assert_eq!(rect_of(&format!("{shapes} oval.c {by_id}"), "c"), rect_of(&format!("{shapes} oval.c {by_last}"), "c"), "{by_last}");
+  }
+}
+
+#[test]
+fn ids_named_like_open_shapes() {
+  for id in ["line", "arrow", "dot", "path"] {
+    let string = |id: &str| format!("box.{id} line 50 right dot path 10 down arrow box.b 10 down from {id}.s");
+    assert_eq!(rect_of(&string("a"), "b"), rect_of(&string(id), "b"), "{id}");
+  }
+}
+
+#[test]
 fn path_between_shapes() {
   let shapes = "box.a box.b 92 right";
   for (path, points) in [

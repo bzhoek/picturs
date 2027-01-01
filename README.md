@@ -154,6 +154,16 @@ arrow from last circle.e to last box.w
 
 ![Counting shapes](tests/snapshots/hello-nth_shape.png)
 
+This works for `line`, `arrow`, `dot` and `path` too, and `last` without a type is the last shape of any type. `at` places the center of a shape, or the edge that you name, on a point:
+
+```pic
+box.a "box"
+circle at a.ne
+oval .nw at a.se
+arrow.b from last.e 1cm right
+text "end" 1cm right last arrow
+```
+
 The first relative component determines direction, `circle 1cm right 1cm down` will be horizontal, and `oval 1cm down` will be vertical.
 
 A number without a unit is in pixels. `set unit cm` changes that for the statements after it.
