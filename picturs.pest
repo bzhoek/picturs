@@ -56,7 +56,7 @@ sline = { "sline" ~ identified? ~ open_attributes }
 path = { "path" ~ identified? ~ path_attributes }
 
 open_attributes = { open_attribute* }
-open_attribute = _{ stroke | length | source | target | rel_movement | caption | endings | same | route | thickness }
+open_attribute = _{ stroke | length | source | target | rel_movement | caption | endings | same | route | thickness | effect }
 
 // `to` is a point along a path, so it must be tried before `target`, where it is the end
 path_attributes = { path_attribute* }
@@ -64,7 +64,7 @@ path_attribute = _{ abs_movement | open_attribute }
 
 arc = { "arc" ~ identified? ~ arc_attributes }
 arc_attributes = { arc_attribute* }
-arc_attribute = _{ turn | stroke | radius | source | target | rel_movement | caption | endings | same | thickness }
+arc_attribute = _{ turn | stroke | radius | source | target | rel_movement | caption | endings | same | thickness | effect }
 turn = { "ccw" | "cw" }
 
 length = { ("ln" | "length") ~ size_ }

@@ -105,6 +105,7 @@ pub struct OpenAttributes<'a> {
   pub(crate) movements: Vec<Movement>,
   pub(crate) stroke: Option<Color>,
   pub(crate) thickness: f32,
+  pub(crate) effect: Effect,
 }
 
 impl<'a> OpenAttributes<'a> {
@@ -138,6 +139,7 @@ impl<'a> OpenAttributes<'a> {
         Rule::target => self.target = Some(Conversion::fraction_edge_from(pair)),
         Rule::stroke => self.stroke = Conversion::color_from(pair).or(self.stroke),
         Rule::thickness => self.thickness = Conversion::thickness_from(pair),
+        Rule::effect => self.effect = Conversion::effect_from(pair),
         Rule::rel_movement | Rule::abs_movement => {
           let movement = Conversion::movement_from(pair, &config.unit);
           if let (None, Movement::Relative { displacement }) = (&self.movement, &movement) {

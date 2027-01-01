@@ -208,6 +208,18 @@ fn solid_overrides_configured_effect() {
 }
 
 #[test]
+fn effect_of_open_shapes() {
+  for shape in ["line", "arrow", "sline", "arc", "path 1cm right"] {
+    for (string, expected) in [("", Effect::Solid), ("dashed", Effect::Dashed), ("dotted", Effect::Dotted), ("dashed solid", Effect::Solid)] {
+      let string = format!("{shape} {string}");
+      let diagram = create_diagram(&string);
+      let [Node::Open(attrs, ..)] = &diagram.nodes[..] else { panic!("Expected one open shape: {string}") };
+      assert_eq!(expected, attrs.effect, "{string}");
+    }
+  }
+}
+
+#[test]
 fn last_repeated_attribute_wins() {
   for (repeated, last) in [
     ("line color red color blue", "line color blue"),
@@ -341,7 +353,7 @@ fn straight_edges_are_sharp() {
     for string in [
       "box", "box wd 1.23cm ht 4.56mm", "box 1.23cm right box 7.8mm down", "group color black pd 3.3 { box color black }",
       "box -- 1.23cm right from a.e", "line", "down line", "line 1.23cm right 4.56mm down", "path 1.23cm right 4.56mm down",
-      "box dashed", "box dotted",
+      "box dashed", "box dotted", "line dashed", "line dotted", "down line dashed", "path 1.23cm right 4.56mm down dashed",
     ] {
       let string = string.replacen("box", &format!("box {thickness}"), 1)
         .replacen("line", &format!("line {thickness}"), 1)

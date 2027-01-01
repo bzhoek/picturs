@@ -49,6 +49,14 @@ arrow from a.e end b.w
 
 In a `path`, `to` adds a point, so it can be used more than once.
 
+Connections and paths can be `dashed` or `dotted`, like the outline of closed shapes:
+
+```
+arrow from a.e to b.w dashed "dashed" above
+```
+
+![Dashed and dotted](tests/snapshots/diagram-dashed_and_dotted.png)
+
 ### Arcs
 
 An `arc` is a part of a circle. It turns left, or right with `cw`:

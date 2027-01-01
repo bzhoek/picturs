@@ -8,7 +8,7 @@ use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::parser::TEXT_PADDING;
 use crate::diagram::types::Node::{Closed, Group, Open};
 use crate::diagram::types::{Caption, Ending, Endings, Length, Node, Paragraph, Radius, Shape, Thickness, Unit};
-use crate::skia::Canvas;
+use crate::skia::{Canvas, Effect};
 use crate::skia::Effect::{Dotted, Solid};
 
 // Endings grow with the thickness of the line. An arrowhead is 5.33 by 4 times the thickness in Pikchr,
@@ -64,9 +64,9 @@ impl Renderer {
             canvas.rectangle(&Self::align_rect(used, *thickness), *radius);
           }
         }
-        Open(OpenAttributes { thickness, stroke, .. }, used, shape) => {
+        Open(OpenAttributes { thickness, stroke, effect, .. }, used, shape) => {
           let used = Self::align_rect(used, *thickness);
-          Self::render_shape(canvas, &used, &stroke.unwrap_or(Color::BLACK), shape, thickness);
+          Self::render_shape(canvas, &used, &stroke.unwrap_or(Color::BLACK), shape, thickness, effect);
         }
         Closed(ClosedAttributes { radius, thickness, effect, stroke, fill, text, location, endings, .. }, used, paragraph, shape) => {
           let used = Self::align_rect(used, *thickness);
@@ -93,7 +93,7 @@ impl Renderer {
               points.push(point);
             }
             let points = Self::align_points(&points, *thickness);
-            Self::draw_connection(&points, endings, *thickness, canvas);
+            Self::draw_connection(&points, endings, *thickness, effect, canvas);
           }
 
           match shape {
@@ -125,14 +125,16 @@ impl Renderer {
     }
   }
 
-  fn render_shape(canvas: &mut Canvas, used: &Rect, color: &Color, shape: &Shape, thickness: &f32) {
+  fn render_shape(canvas: &mut Canvas, used: &Rect, color: &Color, shape: &Shape, thickness: &f32, effect: &Effect) {
     canvas.stroke_with(*thickness, *color, &Solid);
     match shape {
       Shape::Arc(arc, caption, endings) => {
         if !arc.is_empty() {
           let arc = arc.with_offset(Self::align_point(&arc.start, *thickness) - arc.start);
           let (start_angle, sweep) = arc.shortened(Self::overlap(&endings.start, *thickness), Self::overlap(&endings.end, *thickness));
+          canvas.set_effect(effect, 0.);
           canvas.arc(&arc.circle(), start_angle.to_degrees(), sweep.to_degrees());
+          canvas.set_effect(&Solid, 0.);
           // Aims the arrowhead at where the curve enters it, so that both line up
           let (after_start, before_end) = arc.points_near_ends(ARROW_LENGTH * thickness);
           Self::draw_ending(&endings.start, &arc.start, &after_start, *thickness, canvas);
@@ -142,7 +144,7 @@ impl Renderer {
       }
       Shape::Path(points, caption) => {
         let points = Self::align_points(points, *thickness);
-        Self::draw_connection(&points, &Endings::default(), *thickness, canvas);
+        Self::draw_connection(&points, &Endings::default(), *thickness, effect, canvas);
         Self::draw_caption_in(caption, used, canvas);
       }
       Shape::Dot(point, radius, caption) => {
@@ -155,7 +157,7 @@ impl Renderer {
       }
       Shape::Arrow(points, caption, endings) | Shape::Line(points, caption, endings) | Shape::Sline(points, caption, endings) => {
         let points = Self::align_points(points, *thickness);
-        Self::draw_connection(&points, endings, *thickness, canvas);
+        Self::draw_connection(&points, endings, *thickness, effect, canvas);
         Self::draw_caption_in(caption, used, canvas);
       }
       _ => warn!("Cannot render: {:?}", shape),
@@ -171,7 +173,7 @@ impl Renderer {
     }
   }
 
-  fn draw_connection(points: &[Point], endings: &Endings, thickness: Thickness, canvas: &mut Canvas) {
+  fn draw_connection(points: &[Point], endings: &Endings, thickness: Thickness, effect: &Effect, canvas: &mut Canvas) {
     let [first, next, ..] = points else { return };
     let [.., before, last] = points else { return };
 
@@ -183,7 +185,9 @@ impl Renderer {
       canvas.line_to(point.x, point.y);
     }
     canvas.line_to(end.x, end.y);
+    canvas.set_effect(effect, 0.);
     canvas.stroke();
+    canvas.set_effect(&Solid, 0.);
 
     Self::draw_ending(&endings.end, last, before, thickness, canvas);
     Self::draw_ending(&endings.start, first, next, thickness, canvas);
