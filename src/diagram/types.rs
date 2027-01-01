@@ -48,6 +48,7 @@ pub enum Shape {
   Oval,
   Rectangle,
   Cylinder,
+  Diamond,
   File,
   Text(Paragraph, Option<EdgeMovement>),
 
@@ -154,6 +155,7 @@ pub struct Config {
   pub(crate) text: ShapeConfig,
   pub(crate) file: ShapeConfig,
   pub(crate) cylinder: ShapeConfig,
+  pub(crate) diamond: ShapeConfig,
   pub(crate) font: Font,
 }
 
@@ -204,6 +206,11 @@ impl Config {
       circle: ShapeConfig::default(),
       cylinder: ShapeConfig {
         radius: CYLINDER_RADIUS.pixels(),
+        ..Default::default()
+      },
+      diamond: ShapeConfig {
+        width: DIAMOND_WIDTH.pixels(),
+        height: DIAMOND_HEIGHT.pixels(),
         ..Default::default()
       },
       ellipse: ShapeConfig::default(),
@@ -450,6 +457,15 @@ impl Edge {
     Vector::new(self.x, self.y).mul(2.0)
   }
 
+  /// The point in the same direction from the center, but on the outline of a diamond
+  pub(crate) fn on_diamond(&self) -> Self {
+    let distance = (self.x.abs() + self.y.abs()) * 2.;
+    if distance == 0. {
+      return self.clone();
+    }
+    Self { direction: self.direction, x: self.x / distance, y: self.y / distance }
+  }
+
   /// Return the absolute edge point of the `rect`
   pub fn edge_point(&self, rect: &Rect) -> Point {
     let mut point = rect.center();
@@ -517,6 +533,8 @@ pub const PPI: f32 = 144.;
 pub const WIDTH: Length = Length { length: 0.75, unit: Unit::In };
 pub const HEIGHT: Length = Length { length: 0.5, unit: Unit::In };
 pub const OVAL_WIDTH: Length = Length { length: 1., unit: Unit::In };
+pub const DIAMOND_WIDTH: Length = Length { length: 1., unit: Unit::In };
+pub const DIAMOND_HEIGHT: Length = Length { length: 0.75, unit: Unit::In };
 pub const CYLINDER_RADIUS: Length = Length { length: 0.075, unit: Unit::In };
 pub const FILE_FOLD: Length = Length { length: 0.15, unit: Unit::In };
 pub const LINE: Length = Length { length: 0.5, unit: Unit::In };

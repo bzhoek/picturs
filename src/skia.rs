@@ -317,6 +317,16 @@ impl Canvas {
     self.draw_path();
   }
 
+  pub fn diamond(&mut self, rect: &Rect) {
+    let center = rect.center();
+    self.move_to(center.x, rect.top);
+    self.line_to(rect.right, center.y);
+    self.line_to(center.x, rect.bottom);
+    self.line_to(rect.left, center.y);
+    self.path.close();
+    self.draw_path();
+  }
+
   pub fn oval(&mut self, rect: &Rect) {
     let left = Rect::from_xywh(rect.left, rect.top, rect.height(), rect.height());
     let right = Rect::from_xywh(rect.right - rect.height(), rect.top, rect.height(), rect.height());

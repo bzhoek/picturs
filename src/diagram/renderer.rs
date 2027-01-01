@@ -103,6 +103,12 @@ impl Renderer {
               let rect = used.with_offset((0., radius.min(used.height() / 2.) * 0.75));
               Self::paint_paragraph(canvas, &rect, text, paragraph);
             }
+            Shape::Diamond => {
+              // Text has less space than the width, and has to wrap where the height was calculated
+              let width = paragraph.as_ref().map_or(0., |paragraph| paragraph.size.width);
+              let rect = used.with_inset(((used.width() - width) / 2., 0.));
+              Self::paint_paragraph(canvas, &rect, text, paragraph);
+            }
             _ => Self::paint_paragraph(canvas, &used, text, paragraph)
           }
         }
@@ -122,6 +128,7 @@ impl Renderer {
       Shape::File => canvas.file(used, radius),
       Shape::Oval => canvas.oval(used),
       Shape::Cylinder => canvas.cylinder(used, radius),
+      Shape::Diamond => canvas.diamond(used),
       _ => {}
     }
   }

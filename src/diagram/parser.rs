@@ -87,6 +87,7 @@ impl<'i> Diagram<'i> {
     let result = match pair.as_rule() {
       Rule::circle => closed(ShapeName::Circle, Shape::Circle, &config.circle),
       Rule::cylinder => closed(ShapeName::Cylinder, Shape::Cylinder, &config.cylinder),
+      Rule::diamond => closed(ShapeName::Diamond, Shape::Diamond, &config.diamond),
       Rule::ellipse => closed(ShapeName::Ellipse, Shape::Ellipse, &config.ellipse),
       Rule::file => closed(ShapeName::File, Shape::File, &config.file),
       Rule::oval => closed(ShapeName::Oval, Shape::Oval, &config.oval),
@@ -199,9 +200,17 @@ impl<'i> Diagram<'i> {
   fn closed_from<'a>(pair: &Pair<'a, Rule>, name: ShapeName, shape: Shape, defaults: &ShapeConfig, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
     let mut attrs = ClosedAttributes::from(pair, config, defaults);
     attrs.copy_same(index.last_closed(&name));
+    if let Some((edge, ..)) = &mut attrs.location {
+      *edge = name.outline_edge(edge);
+    }
 
-    let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config)
-      .unwrap_or_else(|| Self::paragraph_sized(attrs.title.as_deref(), attrs.size(defaults), Self::curves_height(&shape, attrs.radius), config));
+    let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config).unwrap_or_else(|| {
+      let (title, size) = (attrs.title.as_deref(), attrs.size(defaults));
+      match shape {
+        Shape::Diamond => Self::paragraph_in_diamond(title, size, config),
+        _ => Self::paragraph_sized(title, size, Self::curves_height(&shape, attrs.radius), config)
+      }
+    });
     if name == ShapeName::Circle {
       size.width = size.height;
     }
@@ -483,6 +492,22 @@ impl<'i> Diagram<'i> {
     (Some(Paragraph { text: title.into(), widths: vec![], height, size }), size)
   }
 
+  /// The more lines, the less width they have. So this looks for the smallest number of lines that fits,
+  /// and makes the diamond higher when the text needs more than half of its height.
+  fn paragraph_in_diamond(title: Option<&str>, size: Size, config: &Config) -> (Option<Paragraph>, Size) {
+    let Some(title) = title else { return (None, size) };
+    let line_height = fonts::line_height(&config.font);
+    let mut height = line_height;
+    loop {
+      let size = Size::new(size.width, size.height.max(height * 2.));
+      let width = size.width * (1. - height / size.height);
+      if Self::wrapped_height(title, width, config) <= height {
+        return (Some(Paragraph { text: title.into(), widths: vec![], height, size: Size::new(width, height) }), size);
+      }
+      height += line_height;
+    }
+  }
+
   /// The text of a cylinder is below the ellipse at the top, and a bit below the center
   fn curves_height(shape: &Shape, radius: f32) -> f32 {
     match shape {
@@ -498,8 +523,10 @@ impl<'i> Diagram<'i> {
   /// Sets the size that is not given explicitly, so that `same` can repeat it
   fn paragraph_fitted(attrs: &mut ClosedAttributes, shape: &Shape, config: &Config) -> Option<(Option<Paragraph>, Size)> {
     let title = attrs.title.as_deref().filter(|_| attrs.fit)?;
+    // The largest text that fits in a diamond has half of its width and height
+    let text_part = if *shape == Shape::Diamond { 0.5 } else { 1. };
     let (width, text_height) = match attrs.width {
-      Some(width) => (width, Self::wrapped_height(title, width, config)),
+      Some(width) => (width, Self::wrapped_height(title, width * text_part, config)),
       None => {
         let lines = title.split('\n');
         let widest = lines.clone().map(|line| fonts::measure(line, &config.font)).fold(0., f32::max);
@@ -514,6 +541,7 @@ impl<'i> Diagram<'i> {
       }
       // Pikchr treats it like a box, and then the outline runs through the first and last letter
       Shape::Ellipse => ((width * SQRT_2).ceil(), (height * SQRT_2).ceil()),
+      Shape::Diamond => (width / text_part, height / text_part),
       Shape::Oval => (width.max(height), height),
       Shape::Cylinder => (width, height + Self::curves_height(shape, attrs.radius)),
       // The text stays in the center, so the fold takes space at both sides
@@ -522,7 +550,7 @@ impl<'i> Diagram<'i> {
     };
 
     let size = Size::new(attrs.width.unwrap_or(width), attrs.height.unwrap_or(height).max(text_height));
-    let paragraph = Paragraph { text: title.into(), widths: vec![], height: text_height, size };
+    let paragraph = Paragraph { text: title.into(), widths: vec![], height: text_height, size: Size::new(size.width * text_part, text_height) };
     attrs.width = Some(size.width);
     attrs.height = Some(size.height);
     Some((Some(paragraph), size))

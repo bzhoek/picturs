@@ -137,6 +137,28 @@ mod tests {
   }
 
   #[test]
+  fn diamonds() {
+    let string = r#"
+      oval "Start" fit
+      arrow
+      diamond.more "More work?" fill yellow
+      arrow "yes" above
+      box.work "Work"
+      arc from work.n to more.ne -> dashed
+      arrow from more.s 1cm down "no" right
+      oval "Stop" fit 1cm down from more.s
+      diamond.long "A longer question that needs more space?" 1in right from work.e color red thick
+      arrow from work.e to long.w
+      diamond "Fits on one line" fit 1in right from long.e
+      dot at long.ne color blue
+      dot at long.nw same
+      dot at long.se same
+      dot at long.sw same
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn arcs() {
     let string = r#"
       box.a "A"

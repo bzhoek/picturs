@@ -173,6 +173,50 @@ fn cylinder_grows_around_curves() {
 }
 
 #[test]
+fn diamond_size() {
+  for (string, size) in [
+    ("diamond.a", (144., 108.)),
+    ("diamond.a \"aaa\"", (144., 108.)),
+    ("diamond.a \"a\" \"b\"", (144., 108.)),
+    ("diamond.a \"a\" \"b\" \"c\"", (144., 120.)),
+    ("diamond.a \"aaa bbb ccc ddd\" wd 80", (80., 160.)),
+    ("diamond.a \"aaa\" fit", (78., 60.)),
+    ("diamond.a \"aaa bbb ccc ddd\" wd 80 fit", (80., 180.)),
+    ("diamond wd 100 ht 60 diamond.a same", (100., 60.)),
+    ("diamond.a wd 2u ht 3u", (288., 324.)),
+  ] {
+    let rect = rect_of(string, "a");
+    assert_eq!((size, 0.5), ((rect.width(), rect.height()), rect.center_y()), "{string}");
+  }
+}
+
+#[test]
+fn diamond_edges_are_on_outline() {
+  for (edge, point) in [
+    ("n", (72.5, -53.5)), ("e", (144.5, 0.5)), ("s", (72.5, 54.5)), ("w", (0.5, 0.5)), ("c", (72.5, 0.5)),
+    ("ne", (108.5, -26.5)), ("se", (108.5, 27.5)), ("sw", (36.5, 27.5)), ("nw", (36.5, -26.5)),
+    ("45", (108.5, -26.5)), ("3:", (144.5, 0.5)),
+  ] {
+    let string = format!("diamond.a line from a.{edge} 10 down");
+    let start = Point::from(points_of(&string)[0]);
+    assert!((Point::from(point) - start).length() < 0.01, "{string}: {start:?}");
+  }
+
+  for (location, topleft) in [
+    ("10 right from a.ne", (118.5, -62.5)),
+    (".nw at last diamond.se", (108.5, 27.5)),
+    (".nw at from a.se", (108.5, 27.5)),
+  ] {
+    let string = format!("diamond.a box.b {location}");
+    let rect = rect_of(&string, "b");
+    assert_eq!(topleft, (rect.left, rect.top), "{string}");
+  }
+
+  let rect = rect_of("box.a diamond.b .nw at from a.se", "b");
+  assert_eq!((72.5, 9.5), (rect.left, rect.top), "its outline touches the corner");
+}
+
+#[test]
 fn text_size() {
   for (string, width, height) in [
     ("text.a \"a\"", 108., 28.),
@@ -229,7 +273,7 @@ fn fitted_text_does_not_wrap() {
 
 #[test]
 fn same_repeats_size() {
-  for shape in ["box", "cylinder", "ellipse", "file", "oval"] {
+  for shape in ["box", "cylinder", "diamond", "ellipse", "file", "oval"] {
     let string = format!("{shape} wd 100 ht 60 {shape}.b same");
     assert_eq!(ltrb(100.5, -29.5, 200.5, 30.5), rect_of(&string, "b"), "{string}");
   }
