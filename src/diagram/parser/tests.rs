@@ -201,6 +201,31 @@ fn long_attribute_names_equal_short_names() {
 }
 
 #[test]
+fn set_changes_the_defaults_of_one_shape() {
+  let shapes = ["box", "circle", "cylinder", "diamond", "ellipse", "file", "oval"];
+  let drawn = |string: &str| create_diagram(string).nodes.iter().map(|node| {
+    let Node::Closed(attrs, used, ..) = node else { panic!("Expected Closed") };
+    (*used, attrs.radius, attrs.padding, attrs.stroke, attrs.effect)
+  }).collect::<Vec<_>>();
+  let all = shapes.join(" ");
+  for shape in shapes {
+    for attributes in ["wd 2cm ht 3cm", "rad 10 pd 4", "color red dashed"] {
+      let written = all.replace(shape, &format!("{shape} {attributes}"));
+      let configured = format!("set {shape} {attributes} {all}");
+      assert_eq!(drawn(&written), drawn(&configured), "{configured}");
+      assert_ne!(drawn(&all), drawn(&configured), "{configured}");
+    }
+  }
+}
+
+#[test]
+fn attributes_override_set() {
+  let size_of = |string: &str| *find_closed(&create_diagram(string).nodes, "a").unwrap();
+  assert_eq!(size_of("oval.a wd 3cm ht 1cm"), size_of("set oval wd 2cm ht 1cm oval.a wd 3cm"));
+  assert_eq!(size_of("file.a wd 3cm"), size_of("set unit cm set file wd 3 file.a"));
+}
+
+#[test]
 fn solid_overrides_configured_effect() {
   let diagram = create_diagram("set box dashed box solid");
   let Node::Closed(ClosedAttributes { effect, .. }, ..) = &diagram.nodes[0] else { panic!("Expected Closed") };
