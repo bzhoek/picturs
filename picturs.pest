@@ -100,12 +100,13 @@ decimals = _{ "." ~ ASCII_DIGIT+ }
 // `10 up` and `4 invisible` are a number without a unit
 unit = @{ !("up" | "invis") ~ ("in" | "cm" | "mm" | "pt" | "pc" | "px" | "u") }
 
-location = { edge_point? ~ (rel_movement+ ~ (last_object | from_object)? | "at" ~ (last_object | from_object)) }
+location = { edge_point? ~ (rel_movement+ ~ (last_object | from_object | nth_object)? | "at" ~ (last_object | from_object | nth_object)) }
 rel_movement = { offset ~ direction }
 offset = { size_ }
 direction = { "up" | "down" | "left" | "right" }
 last_object = { "last" ~ object_fraction }
 from_object = { "from" ~ object_fraction }
+nth_object = { &(fraction? ~ nth_shape) ~ object_fraction }
 
 same = { "same" }
 route = { "route" }
@@ -122,7 +123,11 @@ dot = { "dot" ~ identified? ~ dot_attributes }
 dot_attributes = { dot_attribute* }
 dot_attribute = _{ source | stroke | radius | same | caption }
 
-object_edge = ${ id ~ edge_point? }
+object_edge = ${ (nth_shape | id) ~ edge_point? }
+// on one line, because `first` can also be an id at the end of a statement, with a `box` on the next line
+nth_shape = @{ ordinal ~ (" " | "\t")+ ~ shape_type ~ !ASCII_ALPHANUMERIC }
+ordinal = _{ "first" | ASCII_DIGIT+ ~ ("st" | "nd" | "rd" | "th") }
+shape_type = _{ "arc" | "box" | "group" | "ellipse" | "cylinder" | "circle" | "diamond" | "file" | "text" | "oval" }
 edge_point = ${ "." ~ (compass | hours | degrees) }
 compass = { "ne" | "nw" | "n" | "e" | "se" | "sw" | "s" | "w" |  "c" }
 hours = ${ ASCII_DIGIT{1,2} ~ ":" ~ ASCII_DIGIT{0,2} }

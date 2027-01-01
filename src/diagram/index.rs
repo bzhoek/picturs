@@ -244,8 +244,20 @@ impl<'a> Index<'a> {
     self.point_index(Some(edge), &[])
   }
 
+  /// Find a shape by id, or by its position among the shapes of a type, like `2nd box`
   pub(crate) fn find_id(&self, other: &str) -> Option<&IndexedShape> {
-    self.shapes.iter().find(|shape| shape.id.as_deref() == Some(other))
+    match other.split_once([' ', '\t']) {
+      Some((ordinal, name)) => self.find_nth(ordinal, ShapeName::some(name.trim_start())?),
+      None => self.shapes.iter().find(|shape| shape.id.as_deref() == Some(other))
+    }
+  }
+
+  fn find_nth(&self, ordinal: &str, name: ShapeName) -> Option<&IndexedShape> {
+    let position: usize = match ordinal {
+      "first" => 1,
+      _ => ordinal.trim_end_matches(char::is_alphabetic).parse().ok()?
+    };
+    self.shapes.iter().filter(|shape| shape.name == name).nth(position.checked_sub(1)?)
   }
 
   pub fn point_from_rect(rect: &Rect, edge: &Edge, displacements: &[Displacement]) -> Point {

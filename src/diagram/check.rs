@@ -23,8 +23,8 @@ fn check_inner(pair: &Pair<Rule>, index: &Index) -> Result<(), ParseError> {
     Rule::stroke | Rule::fill | Rule::text_color => check_color(&inner),
     Rule::fraction => check_fraction(&inner),
     Rule::object_edge => {
-      // Only a location can refer to a shape by its type
-      let by_type = matches!(pair.as_rule(), Rule::last_object | Rule::from_object);
+      // Only a location can refer to the last shape of a type
+      let by_type = matches!(pair.as_rule(), Rule::last_object | Rule::from_object | Rule::nth_object);
       check_object(&inner, index, by_type)
     }
     _ => check_inner(&inner, index)
@@ -48,7 +48,7 @@ fn check_fraction(pair: &Pair<Rule>) -> Result<(), ParseError> {
 }
 
 fn check_object(pair: &Pair<Rule>, index: &Index, by_type: bool) -> Result<(), ParseError> {
-  let Some(id) = Rules::find_rule(pair, Rule::id) else { return Ok(()) };
+  let Some(id) = pair.clone().into_inner().next() else { return Ok(()) };
   let object = if by_type { index.find_object(id.as_str()) } else { index.find_id(id.as_str()) };
   match object {
     Some(_) => Ok(()),
