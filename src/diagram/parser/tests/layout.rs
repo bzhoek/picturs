@@ -956,6 +956,47 @@ fn captions_are_placed_together() {
 }
 
 #[test]
+fn captions_are_at_the_middle_segment() {
+  let placed = |string: &str| {
+    let diagram = create_diagram(string);
+    let Some(Node::Open(attrs, used, Shape::Path(points, ..) | Shape::Line(points, ..))) = diagram.nodes.last() else { panic!("Expected line") };
+    let rects = Caption::place_along(&attrs.captions, used, points);
+    for rect in &rects {
+      assert!(diagram.bounds.left <= rect.left && diagram.bounds.right >= rect.right, "{string} is cut off");
+      assert!(diagram.bounds.top <= rect.top && diagram.bounds.bottom >= rect.bottom, "{string} is cut off");
+    }
+    rects
+  };
+
+  // The middle of the vertical segment is (20.5, 100.5)
+  let rects = placed("path 20 right 200 down 50 right \"a\" \"b\" \"c\"");
+  assert!(rects[0].left > 20.5 && rects[1].right < 20.5 && rects[2].right < 20.5, "{rects:?}");
+  assert!((rects[0].center_y() - 100.5).abs() < 1., "{rects:?}");
+  assert!((rects[2].top - rects[1].top - 20.).abs() < 0.01, "{rects:?}");
+
+  // The middle of the horizontal segment is (100.5, 20.5)
+  let rects = placed("path 20 down 200 right 50 down \"a\" \"b\" \"c\" center");
+  assert!(rects.iter().all(|rect| (rect.center_x() - 100.5).abs() < 1.), "{rects:?}");
+  assert!(rects[0].bottom < 20.5 && rects[1].top > 20.5, "{rects:?}");
+  assert!((rects[2].center_y() - 20.5).abs() < 1., "{rects:?}");
+
+  // Exactly halfway is the corner, and then the first segment wins
+  let rects = placed("path 100 right 100 down \"a\"");
+  assert!((rects[0].center_x() - 50.5).abs() < 1. && rects[0].bottom < 0.5, "{rects:?}");
+
+  // Movements in the same direction are not corners
+  assert_eq!(placed("path 20 right 80 right \"a\""), placed("path 100 right \"a\""));
+  for side in ["above", "below", "left", "right", "top", "bottom", "ljust"] {
+    let diagram = create_diagram("path 20 right 200 down 50 right");
+    let rects = placed(&format!("path 20 right 200 down 50 right \"a\" {side}"));
+    let straight = format!("line 70 right 200 down \"a\" {side}");
+    let with_caption = create_diagram(&straight);
+    let Some(Node::Open(attrs, ..)) = with_caption.nodes.last() else { panic!("Expected line") };
+    assert_eq!(Caption::place_all(&attrs.captions, &diagram.bounds), rects, "{side} is a side of the whole line");
+  }
+}
+
+#[test]
 fn path_and_dot() {
   let diagram = create_diagram("box.a path 10 right 20 down to a.s dot at a.n");
   let [_, Node::Open(_, _, Shape::Path(points, ..)),Node::Open(_, _, Shape::Dot(point, ..))] = &diagram.nodes[..] else {

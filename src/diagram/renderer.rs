@@ -161,7 +161,7 @@ impl Renderer {
           Self::draw_ending(&endings.start, &arc.start, &after_start, *thickness, canvas);
           Self::draw_ending(&endings.end, &arc.end, &before_end, *thickness, canvas);
         }
-        Self::draw_captions_in(captions, used, canvas);
+        Self::draw_captions(captions, Caption::place_all(captions, used), canvas);
       }
       Shape::Dot(point, radius, captions) => {
         let point = Self::align_point(point, *thickness);
@@ -169,7 +169,7 @@ impl Renderer {
         canvas.circle(&point, *radius);
         let mut used = Rect::from_point_and_size(point, (0., 0.));
         used.outset((*radius, *radius));
-        Self::draw_captions_in(captions, &used, canvas);
+        Self::draw_captions(captions, Caption::place_all(captions, &used), canvas);
       }
       Shape::Path(points, captions, _) if attrs.closed => {
         let points: Vec<Point> = points.iter().map(|point| Self::align_point(point, *thickness)).collect();
@@ -182,12 +182,12 @@ impl Renderer {
         Self::trace_polygon(canvas, &points);
         canvas.stroke();
         canvas.set_effect(&Solid, 0.);
-        Self::draw_captions_in(captions, used, canvas);
+        Self::draw_captions(captions, Caption::place_all(captions, used), canvas);
       }
       Shape::Arrow(points, captions, endings) | Shape::Line(points, captions, endings) | Shape::Sline(points, captions, endings) | Shape::Path(points, captions, endings) => {
-        let points = Self::align_points(points, *thickness);
-        Self::draw_connection(&points, endings, *thickness, effect, canvas);
-        Self::draw_captions_in(captions, used, canvas);
+        let aligned = Self::align_points(points, *thickness);
+        Self::draw_connection(&aligned, endings, *thickness, effect, canvas);
+        Self::draw_captions(captions, Caption::place_along(captions, used, points), canvas);
       }
       _ => warn!("Cannot render: {:?}", shape),
     }
@@ -316,8 +316,8 @@ impl Renderer {
     Caption::place_all(captions, &used)
   }
 
-  fn draw_captions_in(captions: &[Caption], used: &Rect, canvas: &mut Canvas) {
-    let placed: Vec<(&Caption, Rect)> = captions.iter().zip(Caption::place_all(captions, used)).collect();
+  fn draw_captions(captions: &[Caption], rects: Vec<Rect>, canvas: &mut Canvas) {
+    let placed: Vec<(&Caption, Rect)> = captions.iter().zip(rects).collect();
 
     // All backgrounds go first, because they are larger than the text and would cover the line above
     for (_, rect) in placed.iter().filter(|(caption, _)| caption.opaque) {

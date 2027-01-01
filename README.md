@@ -346,6 +346,10 @@ line "two lines" above "above" above "below" below
 
 ![Multiple captions](tests/snapshots/align-multiple_captions.png)
 
+On a line with corners, captions for the center go to the segment that is halfway its length. When that segment is vertical, the first caption goes to the right of it and the others to the left. Suffixes like `above` and `left` are for the sides of the whole line:
+
+![Captions on lines with corners](tests/snapshots/align-corners.png)
+
 ### Edges
 
 The edges of a block object can be identified in three ways, each offering more granularity:

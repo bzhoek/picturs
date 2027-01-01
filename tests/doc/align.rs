@@ -50,6 +50,18 @@ mod tests {
   }
 
   #[test]
+  fn corners() {
+    let string = r#"
+      box.a "A"
+      box.b "B" 2in right 1in down from a.ne
+      arrow route from a.e 1in right to b.w "right" "left"
+      arrow route from a.s to b.s "above" "below"
+      arrow route from b.e 1cm right to a.n "center" center opaque
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn dot_caption() {
     let string = r#"
       dot color red rad 4pt "N" above
