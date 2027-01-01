@@ -6,6 +6,8 @@ use skia_safe::{Data, Font,FontHinting, FontMgr, FontStyle, GlyphId, Rect, Typef
 pub const SANS: &str = "Liberation Sans";
 pub const MONO: &str = "Liberation Mono";
 pub const DEFAULT_SIZE: f32 = 16.;
+// Pikchr puts lines 0.14in apart, which is 20.16 px for text of 16 px
+const LINE_SPACING: f32 = 1.26;
 
 static BUNDLED: [(&str, &[u8]); 2] = [
   (SANS, include_bytes!("../fonts/LiberationSans-Regular.ttf")),
@@ -25,6 +27,11 @@ pub fn font(family: &str, size: f32) -> Font {
   font.set_linear_metrics(true);
   font.set_edging(Edging::AntiAlias);
   font
+}
+
+/// Distance between lines of text, in whole pixels because paragraphs are drawn that way
+pub fn line_height(font: &Font) -> f32 {
+  (font.size() * LINE_SPACING).round()
 }
 
 pub fn collection() -> FontCollection {

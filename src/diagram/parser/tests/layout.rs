@@ -5,7 +5,7 @@ use skia_safe::{Point, Rect};
 
 use super::{find_closed, find_points};
 use crate::diagram::create_diagram;
-use crate::diagram::types::{Config, Edge, Node, Shape};
+use crate::diagram::types::{Edge, Node, Shape};
 
 const BOXED: [&str; 3] = ["box", "cylinder", "ellipse"];
 const CLOSED: [&str; 6] = ["box", "circle", "cylinder", "ellipse", "file", "oval"];
@@ -127,23 +127,25 @@ fn number_without_unit_before_keyword() {
 
 #[test]
 fn text_grows_height_from_center() {
-  let line = Config::default().font.metrics().0;
   for shape in ["box", "cylinder", "ellipse", "oval"] {
     let rect = rect_of(&format!("{shape}.a wd 40\"aaa bbb ccc ddd\""), "a");
-    assert_eq!((40., 4. * line), (rect.width(), rect.height()), "{shape}");
+    assert_eq!((40., 80.), (rect.width(), rect.height()), "{shape}");
     assert_eq!(0.5, rect.center_y(), "{shape}");
   }
   let rect = rect_of("circle.a wd 40 \"aaa bbb ccc ddd\"", "a");
-  assert_eq!((4. * line, 4. * line), (rect.width(), rect.height()));
+  assert_eq!((80., 80.), (rect.width(), rect.height()));
 }
 
 #[test]
 fn text_size() {
-  let line = Config::default().font.metrics().0;
-  for (string, width, lines) in [("text.a \"a\"", 108., 1.), ("text.a \"aaa bbb ccc ddd\" wd 40", 40., 4.)] {
+  for (string, width, height) in [
+    ("text.a \"a\"", 108., 28.),
+    ("text.a \"aaa bbb ccc ddd\" wd 40", 40., 88.),
+    ("set font \"Liberation Sans\" 32px text.a \"a\"", 108., 48.),
+  ] {
     let rect = rect_of(string, "a");
     assert_eq!((0.5, 0.5), (rect.left, rect.center_y()), "{string}");
-    assert_eq!((width, lines * line + 8.), (rect.width(), rect.height()), "{string}");
+    assert_eq!((width, height), (rect.width(), rect.height()), "{string}");
   }
 }
 
