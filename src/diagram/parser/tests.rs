@@ -249,7 +249,6 @@ fn last_repeated_attribute_wins() {
   for (repeated, last) in [
     ("line color red color blue", "line color blue"),
     ("line ln 10 ln 20", "line ln 20"),
-    ("line \"a\" \"b\"", "line \"b\""),
     ("arrow <- <->", "arrow <->"),
     ("box color red color blue", "box color blue"),
   ] {

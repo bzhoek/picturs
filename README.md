@@ -260,6 +260,15 @@ For vertical lines the alignment is `left` and `right`. Without a suffix the cap
 
 ![Left and right](tests/snapshots/align-left_right.png)
 
+With more than one caption, the first one without a suffix goes above the center and the others below it. When a caption is already above, they all go below. Captions in the same place become lines of text:
+
+```pic
+line "first" "second"
+line "two lines" above "above" above "below" below
+```
+
+![Multiple captions](tests/snapshots/align-multiple_captions.png)
+
 ### Edges
 
 The edges of a block object can be identified in three ways, each offering more granularity:

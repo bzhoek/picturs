@@ -140,7 +140,7 @@ impl Renderer {
   fn render_shape(canvas: &mut Canvas, used: &Rect, color: &Color, shape: &Shape, thickness: &f32, effect: &Effect) {
     canvas.stroke_with(*thickness, *color, &Solid);
     match shape {
-      Shape::Arc(arc, caption, endings) => {
+      Shape::Arc(arc, captions, endings) => {
         if !arc.is_empty() {
           let arc = arc.with_offset(Self::align_point(&arc.start, *thickness) - arc.start);
           let (start_angle, sweep) = arc.shortened(Self::overlap(&endings.start, *thickness), Self::overlap(&endings.end, *thickness));
@@ -152,20 +152,20 @@ impl Renderer {
           Self::draw_ending(&endings.start, &arc.start, &after_start, *thickness, canvas);
           Self::draw_ending(&endings.end, &arc.end, &before_end, *thickness, canvas);
         }
-        Self::draw_caption_in(caption, used, canvas);
+        Self::draw_captions_in(captions, used, canvas);
       }
-      Shape::Dot(point, radius, caption) => {
+      Shape::Dot(point, radius, captions) => {
         let point = Self::align_point(point, *thickness);
         canvas.fill_with(*color);
         canvas.circle(&point, *radius);
         let mut used = Rect::from_point_and_size(point, (0., 0.));
         used.outset((*radius, *radius));
-        Self::draw_caption_in(caption, &used, canvas);
+        Self::draw_captions_in(captions, &used, canvas);
       }
-      Shape::Arrow(points, caption, endings) | Shape::Line(points, caption, endings) | Shape::Sline(points, caption, endings) | Shape::Path(points, caption, endings) => {
+      Shape::Arrow(points, captions, endings) | Shape::Line(points, captions, endings) | Shape::Sline(points, captions, endings) | Shape::Path(points, captions, endings) => {
         let points = Self::align_points(points, *thickness);
         Self::draw_connection(&points, endings, *thickness, effect, canvas);
-        Self::draw_caption_in(caption, used, canvas);
+        Self::draw_captions_in(captions, used, canvas);
       }
       _ => warn!("Cannot render: {:?}", shape),
     }
@@ -262,28 +262,28 @@ impl Renderer {
     Rect::new(topleft.x, topleft.y, bottomright.x, bottomright.y)
   }
 
-  pub fn dot_offset_of(point: &Point, radius: &Radius, caption: &Caption) -> Rect {
+  pub fn dot_captions(point: &Point, radius: &Radius, captions: &[Caption]) -> Vec<Rect> {
     let mut used = Rect::from_point_and_size(*point, (0., 0.));
     used.outset((radius * 2., radius * 2.));
-    caption.place_in_rect(&used)
+    Caption::place_all(captions, &used)
   }
 
-  fn draw_caption_in(caption: &Option<Caption>, used: &Rect, canvas: &mut Canvas) {
-    if let Some(caption) = caption {
-      let rect = caption.place_in_rect(used);
-      let mut topleft = Point::new(rect.left, rect.bottom);
+  fn draw_captions_in(captions: &[Caption], used: &Rect, canvas: &mut Canvas) {
+    let placed: Vec<(&Caption, Rect)> = captions.iter().zip(Caption::place_all(captions, used)).collect();
 
-      if caption.opaque {
-        let mut rect = Self::align_rect(&rect, canvas.paint.stroke_width());
-        rect.outset(Caption::padding());
-        let color = canvas.paint.color();
-        canvas.paint.set_color(Color::LIGHT_GRAY);
-        canvas.paint.set_style(PaintStyle::StrokeAndFill);
-        canvas.rectangle(&rect, 0.);
-        canvas.paint.set_color(color);
-      }
+    // All backgrounds go first, because they are larger than the text and would cover the line above
+    for (_, rect) in placed.iter().filter(|(caption, _)| caption.opaque) {
+      let mut rect = Self::align_rect(rect, canvas.paint.stroke_width());
+      rect.outset(Caption::padding());
+      let color = canvas.paint.color();
+      canvas.paint.set_color(Color::LIGHT_GRAY);
+      canvas.paint.set_style(PaintStyle::StrokeAndFill);
+      canvas.rectangle(&rect, 0.);
+      canvas.paint.set_color(color);
+    }
 
-      topleft.offset((0., -caption.bounds.bottom));
+    for (caption, rect) in placed {
+      let topleft = Point::new(rect.left, rect.bottom - caption.bounds.bottom);
       canvas.paint.set_style(PaintStyle::Fill);
       canvas.text(&caption.text, topleft);
     }

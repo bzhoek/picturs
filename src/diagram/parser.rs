@@ -295,8 +295,8 @@ impl<'i> Diagram<'i> {
     let rect = arc.bounds();
     index.add_open(ShapeName::Arc, &attrs, rect);
 
-    let shape = Shape::Arc(arc, attrs.caption.clone(), attrs.endings.clone());
-    (Self::used_with_caption(&attrs.caption, rect), Node::Open(attrs, rect, shape))
+    let shape = Shape::Arc(arc, attrs.captions.clone(), attrs.endings.clone());
+    (Self::used_with_captions(&attrs.captions, rect), Node::Open(attrs, rect, shape))
   }
 
   fn arrow_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
@@ -307,15 +307,15 @@ impl<'i> Diagram<'i> {
       endings.end = Ending::Arrow;
     }
 
-    let shape = Shape::Arrow(points, attrs.caption.clone(), endings);
-    (Self::used_with_caption(&attrs.caption, rect), Node::Open(attrs, rect, shape))
+    let shape = Shape::Arrow(points, attrs.captions.clone(), endings);
+    (Self::used_with_captions(&attrs.captions, rect), Node::Open(attrs, rect, shape))
   }
 
   fn line_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
     let (attrs, points, rect) = Self::connection_from(pair, ShapeName::Line, config, index, cursor);
 
-    let shape = Shape::Line(points, attrs.caption.clone(), attrs.endings.clone());
-    (Self::used_with_caption(&attrs.caption, rect), Node::Open(attrs, rect, shape))
+    let shape = Shape::Line(points, attrs.captions.clone(), attrs.endings.clone());
+    (Self::used_with_captions(&attrs.captions, rect), Node::Open(attrs, rect, shape))
   }
 
   fn connection_from<'a>(pair: &Pair<'a, Rule>, name: ShapeName, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (OpenAttributes<'a>, Vec<Point>, Rect) {
@@ -331,11 +331,10 @@ impl<'i> Diagram<'i> {
   }
 
   /// Captions can be place outside the rect for the shape
-  fn used_with_caption(caption: &Option<Caption>, rect: Rect) -> Rect {
+  fn used_with_captions(captions: &[Caption], rect: Rect) -> Rect {
     let mut used = rect;
-    if let Some(caption) = &caption {
-      let rect = caption.place_in_rect(&used);
-      Bounds::bounds_from_rect(&mut used, rect);
+    for caption in Caption::place_all(captions, &rect) {
+      Bounds::bounds_from_rect(&mut used, caption);
     }
     used
   }
@@ -361,7 +360,7 @@ impl<'i> Diagram<'i> {
 
     index.add_open(ShapeName::Line, &attrs, rect);
 
-    let shape = Shape::Sline(vec![start, end], attrs.caption.clone(), attrs.endings.clone());
+    let shape = Shape::Sline(vec![start, end], attrs.captions.clone(), attrs.endings.clone());
     (rect, Node::Open(attrs, rect, shape))
   }
 
@@ -374,7 +373,7 @@ impl<'i> Diagram<'i> {
     let used = Bounds::bounds_from_points(&points);
     index.insert_shape(ShapeName::Path, attrs.id, used);
 
-    let shape = Shape::Path(points, attrs.caption.clone(), attrs.endings.clone());
+    let shape = Shape::Path(points, attrs.captions.clone(), attrs.endings.clone());
     (used, Node::Open(attrs, used, shape))
   }
 
@@ -433,14 +432,13 @@ impl<'i> Diagram<'i> {
     let point = index.point_index(attrs.source.as_ref(), &[]).unwrap_or(*cursor);
 
     let mut bounds = Rect::from_xywh(point.x, point.y, 0., 0.);
-    if let Some(caption) = &attrs.caption {
-      let rect = Renderer::dot_offset_of(&point, &radius, caption);
+    for rect in Renderer::dot_captions(&point, &radius, &attrs.captions) {
       Bounds::bounds_from_rect(&mut bounds, rect);
     }
 
     index.add_open(ShapeName::Dot, &attrs, bounds);
 
-    let shape = Shape::Dot(point, radius, attrs.caption.clone());
+    let shape = Shape::Dot(point, radius, attrs.captions.clone());
     (bounds, Node::Open(attrs, bounds, shape))
   }
 

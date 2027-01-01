@@ -8,7 +8,7 @@ use super::{find_closed, find_points};
 use crate::diagram::create_diagram;
 use crate::diagram::parser::TEXT_PADDING;
 use crate::skia::Canvas;
-use crate::diagram::types::{Edge, Node, Shape};
+use crate::diagram::types::{Caption, Edge, Node, Shape};
 
 const BOXED: [&str; 3] = ["box", "cylinder", "ellipse"];
 const CLOSED: [&str; 6] = ["box", "circle", "cylinder", "ellipse", "file", "oval"];
@@ -637,6 +637,39 @@ fn next_shape_starts_at_end_of_arc() {
   assert_eq!(ltrb(36.5, -71.5, 144.5, 0.5), rect_of("arc box.b", "b"));
   assert_eq!(ltrb(36.5, 0.5, 144.5, 72.5), rect_of("arc cw box.b", "b"));
   assert_eq!(ltrb(0.5, 36.5, 108.5, 108.5),rect_of("arc.a cw box.b .nw at last arc.sw", "b"));
+}
+
+#[test]
+fn captions_are_placed_together() {
+  // Lines of text are 20 px apart, and the line goes from (0.5, 0.5) to the right
+  let tops = |string: &str| {
+    let diagram = create_diagram(string);
+    let Node::Open(attrs, used, _) = &diagram.nodes[0] else { panic!("Expected Open") };
+    let tops: Vec<_> = Caption::place_all(&attrs.captions, used).iter().map(|rect| rect.top).collect();
+    tops
+  };
+  let (above, center, below) = (tops("line \"a\"")[0], tops("line \"a\" center")[0], tops("line \"a\" below")[0]);
+  assert!(above < center && center < below);
+
+  for (captions, expected) in [
+    ("\"a\" \"b\"", vec![above, below]),
+    ("\"a\" \"b\" \"c\"", vec![above, below, below + 20.]),
+    ("\"a\" above \"b\" below", vec![above, below]),
+    ("\"a\" below \"b\" above", vec![below, above]),
+    ("\"a\" above \"b\"", vec![above, below]),
+    ("\"a\" \"b\" above", vec![below, above]),
+    ("\"a\" below \"b\"", vec![below, above]),
+    ("\"a\" above \"b\" above \"c\" above", vec![above - 40., above - 20., above]),
+    ("\"a\" center \"b\" center", vec![center - 10., center + 10.]),
+    ("\"a\" left \"b\" left", vec![center - 10., center + 10.]),
+  ] {
+    for shape in ["line", "arrow", "sline", "path 1in right"] {
+      let string = format!("{shape} {captions}");
+      let actual = tops(&string);
+      assert!(expected.iter().zip(&actual).all(|(expected, actual)| (expected - actual).abs() < 0.01), "{string}: {expected:?} {actual:?}");
+      assert_eq!(expected.len(), actual.len());
+    }
+  }
 }
 
 #[test]

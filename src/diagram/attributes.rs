@@ -95,7 +95,7 @@ pub struct OpenAttributes<'a> {
   pub(crate) id: Option<&'a str>,
   pub(crate) same: bool,
   pub(crate) route: bool,
-  pub(crate) caption: Option<Caption>,
+  pub(crate) captions: Vec<Caption>,
   pub(crate) length: f32,
   pub(crate) radius: Option<Radius>,
   pub(crate) turn: Option<Turn>,
@@ -128,10 +128,13 @@ impl<'a> OpenAttributes<'a> {
   }
 
   fn read(&mut self, pair: &Pair<'a, Rule>, config: &Config) {
+    let captions = pair.clone().into_inner().filter(|pair| pair.as_rule() == Rule::caption).collect();
+    self.captions = Conversion::captions_from(captions, config);
+
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
         Rule::endings => self.endings = Conversion::endings_from(pair),
-        Rule::caption => self.caption = Some(Conversion::caption_from(pair, config)),
+        Rule::caption => {}
         Rule::length => self.length = Conversion::length_from(pair, &config.unit).pixels(),
         Rule::radius => self.radius = Some(Conversion::length_from(pair, &config.unit).pixels()),
         Rule::same => self.same = true,
@@ -165,7 +168,7 @@ impl<'a> OpenAttributes<'a> {
     if self.movement.is_none() {
       self.movement.clone_from(&last.movement);
     }
-    if let (Some(caption), Some(last)) = (&mut self.caption, &last.caption) {
+    for (caption, last) in self.captions.iter_mut().zip(&last.captions) {
       caption.rect_edge = last.rect_edge.clone();
       caption.caption_edge = last.caption_edge.clone();
       caption.opaque = last.opaque;
@@ -212,7 +215,6 @@ mod tests {
     assert_eq!(Some(Color::from(0xFFE03131)), attrs.stroke);
     assert_eq!(THICKNESS * 1.5, attrs.thickness);
     assert_eq!(6, attrs.movements.len());
-    assert!(matches!(&attrs.caption, Some(Caption { text, .. } ) if text == "jQuery 😇"));
-    assert_eq!("jQuery 😇", attrs.caption.unwrap().text);
+    assert!(matches!(&attrs.captions[..], [Caption { text, .. }] if text == "jQuery 😇"));
   }
 }
