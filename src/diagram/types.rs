@@ -50,7 +50,7 @@ pub enum Shape {
   Cylinder,
   Diamond,
   File,
-  Text(Paragraph, Option<EdgeMovement>),
+  Text(Vec<Paragraph>, Option<EdgeMovement>),
 
   Arc(Arc, Vec<Caption>, Endings),
   Arrow(Vec<Point>, Vec<Caption>, Endings),
@@ -61,9 +61,15 @@ pub enum Shape {
   Dot(Point, Radius, Vec<Caption>),
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct StyledText {
+  pub text: String,
+  pub style: fonts::Style,
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Paragraph {
-  pub text: String,
+  pub texts: Vec<StyledText>,
   pub widths: Vec<f32>,
   pub height: f32,
   pub size: Size,
@@ -72,6 +78,7 @@ pub struct Paragraph {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Caption {
   pub text: String,
+  pub style: fonts::Style,
   pub rect_edge: Edge, // to edge of containing rect
   pub caption_edge: Edge, // to edge of caption
   pub bounds: Rect,
@@ -84,12 +91,12 @@ impl Caption {
   pub fn place_all(captions: &[Caption], used: &Rect) -> Vec<Rect> {
     captions.iter().enumerate().map(|(index, caption)| {
       let (before, after) = captions.split_at(index);
-      let lines_before = before.iter().filter(|other| other.is_at_same_place(caption, used)).count() as f32;
-      let lines_after = after[1..].iter().filter(|other| other.is_at_same_place(caption, used)).count() as f32;
+      let height = |others: &[Caption]| others.iter()
+        .filter(|other| other.is_at_same_place(caption, used))
+        .map(|other| other.line_height).sum::<f32>();
       // A caption above its point grows up, one below it grows down, and others to both sides
       let up = 0.5 + caption.caption_edge.y;
-      let lines = lines_before * (1. - up) - lines_after * up;
-      caption.place_in_rect(used).with_offset((0., lines * caption.line_height))
+      caption.place_in_rect(used).with_offset((0., height(before) * (1. - up) - height(&after[1..]) * up))
     }).collect()
   }
 
@@ -277,8 +284,12 @@ impl Config {
   }
 
   pub fn measure_string(&self, str: &str) -> Rect {
-    let width = fonts::measure(str, &self.font);
-    let (_, metrics) = self.font.metrics();
+    Self::measure_in(str, &self.font)
+  }
+
+  pub fn measure_in(str: &str, font: &Font) -> Rect {
+    let width = fonts::measure(str, font);
+    let (_, metrics) = font.metrics();
     Rect {
       left: 0.,
       right: Self::round_to_decimals(width as f64, 1) as f32,
@@ -292,16 +303,16 @@ impl Config {
     (num * factor).round() / factor
   }
 
-  pub fn measure_strings(&self, text: &str, width: f32) -> (Vec<scalar>, scalar) {
-    let (font_height, _font_metrics) = self.font.metrics();
+  pub fn measure_strings(text: &str, font: &Font, width: f32) -> (Vec<scalar>, scalar) {
+    let (font_height, _font_metrics) = font.metrics();
     let advance = font_height / 4.;
-    let line_height = fonts::line_height(&self.font);
+    let line_height = fonts::line_height(font);
 
     let (mut x, mut y) = (0.0, line_height);
     let mut widths: Vec<scalar> = vec![];
 
     for word in text.split_whitespace() {
-      let word_width = fonts::measure(word, &self.font);
+      let word_width = fonts::measure(word, font);
       if x + word_width > width {
         y += line_height;
         widths.push(x.ceil());

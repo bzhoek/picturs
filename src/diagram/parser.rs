@@ -2,7 +2,7 @@ use log::warn;
 use pest::iterators::{Pair, Pairs};
 use pest::Parser;
 use pest_derive::Parser;
-use skia_safe::{Color, ISize, Point, Rect, Size};
+use skia_safe::{Color, Font, ISize, Point, Rect, Size};
 use std::f32::consts::SQRT_2;
 use std::path::Path;
 
@@ -14,7 +14,7 @@ use crate::diagram::conversion::Conversion;
 use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, Config, Continuation, Displacement, EdgeDirection, Ending, Endings, Node, Paragraph, Shape, ShapeConfig, Unit, ARC_RADIUS, BLOCK_PADDING, HEIGHT, THICKNESS};
+use crate::diagram::types::{Caption, Config, Continuation, Displacement, EdgeDirection, Ending, Endings, Node, Paragraph, Shape, ShapeConfig, StyledText, Unit, ARC_RADIUS, BLOCK_PADDING, HEIGHT, THICKNESS};
 use crate::fonts;
 use crate::skia::Canvas;
 
@@ -189,12 +189,14 @@ impl<'i> Diagram<'i> {
     Ok((used, Node::Group(attrs, used, nodes)))
   }
 
-  fn group_rect(bounds: &Rect, title: &Option<String>, padding: f32, config: &Config) -> Rect {
+  fn group_rect(bounds: &Rect, title: &[StyledText], padding: f32, config: &Config) -> Rect {
     let mut rect = bounds.with_outset((padding, padding));
-    if let Some(title) = title {
-      let text_inset = bounds.with_inset((TEXT_PADDING, TEXT_PADDING));
-      let (_widths, down) = config.measure_strings(title, text_inset.width());
-      rect.bottom = bounds.bottom + down + TEXT_PADDING;
+    if !title.is_empty() {
+      let width = rect.width() - 2. * TEXT_PADDING;
+      let height: f32 = title.iter()
+        .map(|text| Config::measure_strings(&text.text, &text.style.apply(&config.font), width).1)
+        .sum();
+      rect.bottom = bounds.bottom + height + TEXT_PADDING;
     }
     rect
   }
@@ -215,7 +217,7 @@ impl<'i> Diagram<'i> {
     attrs.copy_same(index.last_closed(&name));
 
     let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config).unwrap_or_else(|| {
-      let (title, size) = (attrs.title.as_deref(), attrs.size(defaults));
+      let (title, size) = (&attrs.title, attrs.size(defaults));
       match shape {
         Shape::Diamond => Self::paragraph_in_diamond(title, size, config),
         _ => Self::paragraph_sized(title, size, Self::curves_height(&shape, attrs.radius), config)
@@ -241,7 +243,7 @@ impl<'i> Diagram<'i> {
     let direction = config.continuation.direction;
     let (paragraph, size) = Self::paragraph_fitted(&mut attrs, &Shape::Rectangle, config).unwrap_or_else(|| {
       let rect = Self::adjust_rect(&Rect::from_size(attrs.size(&config.rectangle)), direction, -attrs.space);
-      Self::paragraph_sized(attrs.title.as_deref(), rect.size(), 0., config)
+      Self::paragraph_sized(&attrs.title, rect.size(), 0., config)
     });
     let mut inner = Rect::from_point_and_size(*cursor, size);
     inner.bottom += attrs.padding; // for text
@@ -377,24 +379,30 @@ impl<'i> Diagram<'i> {
 
   fn text_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> (Rect, Node<'a>) {
     let id = Conversion::identified_in(pair);
-    let title = Conversion::string_in(pair, Rule::inner).unwrap();
     let attributes = Rules::find_rule(pair, Rule::text_attributes).unwrap();
     let location = Conversion::location_for(pair, &config.unit);
 
-    let fit = Rules::dig_rule(&attributes, Rule::fit);
-    let paragraph = match fit {
-      Some(_) => {
-        let width = config.measure_string(title).width();
-        let height = fonts::line_height(&config.font);
-        Paragraph { text: title.into(), widths: vec![width], height, size: Size::new(width, height) }
-      }
-      None => {
-        let width = Conversion::width_into(&attributes, &config.unit).unwrap_or(config.text.width);
-        Self::paragraph_from(title, width, config)
-      }
-    };
+    let fit = Rules::dig_rule(&attributes, Rule::fit).is_some();
+    let width = Conversion::width_into(&attributes, &config.unit).unwrap_or(config.text.width);
+    let paragraphs: Vec<Paragraph> = Conversion::texts_from(&attributes).iter().flat_map(|StyledText { text, style }| {
+      let font = style.apply(&config.font);
+      text.split('\n').map(move |line| {
+        let texts = vec![StyledText { text: line.into(), style: *style }];
+        if fit {
+          let width = Config::measure_in(line, &font).width();
+          let height = fonts::line_height(&font);
+          Paragraph { texts, widths: vec![width], height, size: Size::new(width, height) }
+        } else {
+          let (widths, height) = Config::measure_strings(line, &font, width - 2. * TEXT_PADDING);
+          Paragraph { texts, widths, height, size: Size::new(width, height) }
+        }
+      })
+    }).collect();
 
-    let mut used = Rect::from_point_and_size(*cursor, paragraph.size);
+    let size = paragraphs.iter().fold(Size::default(), |size, Paragraph { size: line, .. }| {
+      Size::new(size.width.max(line.width), size.height + line.height)
+    });
+    let mut used = Rect::from_point_and_size(*cursor, size);
     used.bottom += BLOCK_PADDING;
 
     Self::adjust_topleft(&config.continuation, &mut used);
@@ -402,7 +410,7 @@ impl<'i> Diagram<'i> {
 
     index.insert_shape(ShapeName::Text, id, used);
 
-    let shape = Shape::Text(paragraph, location.clone());
+    let shape = Shape::Text(paragraphs, location.clone());
     let mut attrs = ClosedAttributes {
       id,
       width: Some(used.width()),
@@ -533,32 +541,27 @@ impl<'i> Diagram<'i> {
     }
   }
 
-  fn paragraph_from(title: &str, width: f32, config: &Config) -> Paragraph {
-    let (widths, height) = config.measure_strings(title, width - 2. * TEXT_PADDING);
-    Paragraph { text: title.into(), widths, height, size: Size::new(width, height) }
-  }
-
   /// `reserved` is the part of the height that text cannot use
-  fn paragraph_sized(title: Option<&str>, size: Size, reserved: f32, config: &Config) -> (Option<Paragraph>, Size) {
-    let Some(title) = title else { return (None, size) };
+  fn paragraph_sized(title: &[StyledText], size: Size, reserved: f32, config: &Config) -> (Option<Paragraph>, Size) {
+    if title.is_empty() { return (None, size) }
     let height = Self::wrapped_height(title, size.width, config);
     let size = Size::new(size.width, size.height.max(height + reserved));
-    (Some(Paragraph { text: title.into(), widths: vec![], height, size }), size)
+    (Some(Paragraph { texts: title.to_vec(), widths: vec![], height, size }), size)
   }
 
-  /// The more lines, the less width they have. So this looks for the smallest number of lines that fits,
+  /// The higher the text, the less width it has. So this looks for the smallest height that fits,
   /// and makes the diamond higher when the text needs more than half of its height.
-  fn paragraph_in_diamond(title: Option<&str>, size: Size, config: &Config) -> (Option<Paragraph>, Size) {
-    let Some(title) = title else { return (None, size) };
-    let line_height = fonts::line_height(&config.font);
-    let mut height = line_height;
+  fn paragraph_in_diamond(title: &[StyledText], size: Size, config: &Config) -> (Option<Paragraph>, Size) {
+    if title.is_empty() { return (None, size) }
+    let mut height = 0.;
     loop {
       let size = Size::new(size.width, size.height.max(height * 2.));
       let width = size.width * (1. - height / size.height);
-      if Self::wrapped_height(title, width, config) <= height {
-        return (Some(Paragraph { text: title.into(), widths: vec![], height, size: Size::new(width, height) }), size);
+      let needed = Self::wrapped_height(title, width, config);
+      if needed <= height {
+        return (Some(Paragraph { texts: title.to_vec(), widths: vec![], height, size: Size::new(width, height) }), size);
       }
-      height += line_height;
+      height = needed;
     }
   }
 
@@ -570,21 +573,31 @@ impl<'i> Diagram<'i> {
     }
   }
 
-  fn wrapped_height(title: &str, width: f32, config: &Config) -> f32 {
-    title.split('\n').map(|line| config.measure_strings(line, width - 2. * TEXT_PADDING).1).sum()
+  fn wrapped_height(title: &[StyledText], width: f32, config: &Config) -> f32 {
+    Self::styled_lines(title, config)
+      .map(|(line, font)| Config::measure_strings(line, &font, width - 2. * TEXT_PADDING).1)
+      .sum()
+  }
+
+  fn styled_lines<'t>(title: &'t [StyledText], config: &'t Config) -> impl Iterator<Item=(&'t str, Font)> {
+    title.iter().flat_map(|text| {
+      let font = text.style.apply(&config.font);
+      text.text.split('\n').map(move |line| (line, font.clone()))
+    })
   }
 
   /// Sets the size that is not given explicitly, so that `same` can repeat it
   fn paragraph_fitted(attrs: &mut ClosedAttributes, shape: &Shape, config: &Config) -> Option<(Option<Paragraph>, Size)> {
-    let title = attrs.title.as_deref().filter(|_| attrs.fit)?;
+    let title = Some(&attrs.title).filter(|title| attrs.fit && !title.is_empty())?;
     // The largest text that fits in a diamond has half of its width and height
     let text_part = if *shape == Shape::Diamond { 0.5 } else { 1. };
     let (width, text_height) = match attrs.width {
       Some(width) => (width, Self::wrapped_height(title, width * text_part, config)),
       None => {
-        let lines = title.split('\n');
-        let widest = lines.clone().map(|line| fonts::measure(line, &config.font)).fold(0., f32::max);
-        (widest.ceil() + FIT_SPACE.0, lines.count() as f32 * fonts::line_height(&config.font))
+        let (widest, height) = Self::styled_lines(title, config).fold((0., 0.), |(widest, height): (f32, f32), (line, font)| {
+          (widest.max(fonts::measure(line, &font)), height + fonts::line_height(&font))
+        });
+        (widest.ceil() + FIT_SPACE.0, height)
       }
     };
     let height = text_height + FIT_SPACE.1;
@@ -604,7 +617,7 @@ impl<'i> Diagram<'i> {
     };
 
     let size = Size::new(attrs.width.unwrap_or(width), attrs.height.unwrap_or(height).max(text_height));
-    let paragraph = Paragraph { text: title.into(), widths: vec![], height: text_height, size: Size::new(size.width * text_part, text_height) };
+    let paragraph = Paragraph { texts: title.clone(), widths: vec![], height: text_height, size: Size::new(size.width * text_part, text_height) };
     attrs.width = Some(size.width);
     attrs.height = Some(size.height);
     Some((Some(paragraph), size))

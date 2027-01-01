@@ -8,7 +8,7 @@ use crate::fonts;
 use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::parser::TEXT_PADDING;
 use crate::diagram::types::Node::{Closed, Group, Open};
-use crate::diagram::types::{Caption, Ending, Endings, Length, Node, Paragraph, Radius, Shape, Thickness, Unit};
+use crate::diagram::types::{Caption, Config, Ending, Endings, Length, Node, Paragraph, Radius, Shape, StyledText, Thickness, Unit};
 use crate::skia::{Canvas, Effect};
 use crate::skia::Effect::{Dotted, Solid};
 
@@ -55,14 +55,13 @@ impl Renderer {
             canvas.fill_with(*fill);
             canvas.rectangle(&Self::align_rect(used, *thickness), *radius);
           }
+          // `set font` in a group ends with the group
+          let font = canvas.font.clone();
           Self::render_to_canvas(canvas, nodes);
+          canvas.font = font;
 
-          if let Some(title) = title {
-            canvas.fill_with(*text);
-            let inset = used.with_inset((TEXT_PADDING, TEXT_PADDING));
-            let origin = (inset.left, inset.bottom - fonts::line_height(&canvas.font));
-            canvas.draw_paragraph(title, origin, inset.width());
-          }
+          canvas.fill_with(*text);
+          Self::render_title(canvas, used, title);
 
           if thickness > &0. {
             canvas.stroke_with(*thickness, *stroke, effect);
@@ -88,8 +87,12 @@ impl Renderer {
           if canvas.is_visible() {
             Self::draw_closed(canvas, &used, *radius, shape);
           }
-          if let Shape::Text(paragraph, _) = shape {
-            Self::render_text(canvas, &used, paragraph);
+          if let Shape::Text(paragraphs, _) = shape {
+            let mut rect = used;
+            for paragraph in paragraphs {
+              Self::render_text(canvas, &rect, paragraph);
+              rect.top += paragraph.height;
+            }
           }
 
           let connector = location.as_ref().filter(|(_, displacements, _)| !displacements.is_empty());
@@ -175,12 +178,29 @@ impl Renderer {
     }
   }
 
+  /// The title of a group is at the bottom, so its first line depends on the height of all lines
+  fn render_title(canvas: &mut Canvas, used: &Rect, title: &[StyledText]) {
+    let inset = used.with_inset((TEXT_PADDING, TEXT_PADDING));
+    let height: f32 = title.iter()
+      .map(|text| Config::measure_strings(&text.text, &text.style.apply(&canvas.font), inset.width()).1)
+      .sum();
+    let mut top = inset.bottom - height;
+    for StyledText { text, style } in title {
+      let (_, height) = canvas.with_style(style, |canvas| canvas.draw_paragraph(text, (inset.left, top), inset.width()));
+      top += height;
+    }
+  }
+
   fn render_text(canvas: &mut Canvas, used: &Rect, paragraph: &Paragraph) {
     canvas.paint.set_style(PaintStyle::Fill);
-    if paragraph.widths.len() > 1 {
-      Self::render_paragraph(canvas, used, &paragraph.text);
-    } else {
-      canvas.text(&paragraph.text, (used.left, used.top + fonts::line_height(&canvas.font)));
+    for StyledText { text, style } in &paragraph.texts {
+      canvas.with_style(style, |canvas| {
+        if paragraph.widths.len() > 1 {
+          Self::render_paragraph(canvas, used, text);
+        } else {
+          canvas.text(text, (used.left, used.top + fonts::line_height(&canvas.font)));
+        }
+      });
     }
   }
 
@@ -289,7 +309,7 @@ impl Renderer {
     for (caption, rect) in placed {
       let topleft = Point::new(rect.left, rect.bottom - caption.bounds.bottom);
       canvas.paint.set_style(PaintStyle::Fill);
-      canvas.text(&caption.text, topleft);
+      canvas.with_style(&caption.style, |canvas| canvas.text(&caption.text, topleft));
     }
   }
 
@@ -297,29 +317,19 @@ impl Renderer {
     if let Some(paragraph) = paragraph {
       canvas.paint.set_color(*text_color);
       canvas.paint.set_style(PaintStyle::Fill);
-      let mut paragraph = canvas.paragraph(&paragraph.text, used.width() - TEXT_PADDING * 2., TextAlign::Center);
+      let width = used.width() - TEXT_PADDING * 2.;
+      let mut paragraphs: Vec<_> = paragraph.texts.iter()
+        .map(|StyledText { text, style }| canvas.with_style(style, |canvas| canvas.paragraph(text, width, TextAlign::Center)))
+        .collect();
 
+      let height: f32 = paragraphs.iter().map(|paragraph| paragraph.height()).sum();
       let mut top_left = Point::from((used.left, used.top));
-      top_left.offset((TEXT_PADDING, (used.height() - paragraph.height()) / 2.));
-      let top_left = Self::align_point(&top_left, 1.);
-      canvas.paint_paragraph(&mut paragraph, top_left);
-    }
-  }
-
-  #[allow(dead_code)]
-  fn draw_paragraph(canvas: &mut Canvas, used: &Rect, text_color: &Color, paragraph: &Option<Paragraph>) {
-    if let Some(paragraph) = paragraph {
-      canvas.paint.set_style(PaintStyle::Fill);
-      canvas.paint.set_color(*text_color);
-      let mut rect = *used;
-      if paragraph.widths.len() == 1 {
-        rect.top += (used.height() - paragraph.height) / 2. - canvas.get_font_descent();
-        rect.left += (used.width() - paragraph.widths.first().unwrap()) / 2.;
-      } else {
-        rect = rect.with_inset((TEXT_PADDING, TEXT_PADDING));
+      top_left.offset((TEXT_PADDING, (used.height() - height) / 2.));
+      let mut top_left = Self::align_point(&top_left, 1.);
+      for paragraph in &mut paragraphs {
+        canvas.paint_paragraph(paragraph, top_left);
+        top_left.y += paragraph.height();
       }
-      let rect = Self::align_rect(&rect, 1.);
-      canvas.draw_paragraph(&paragraph.text, (rect.left, rect.top), rect.width());
     }
   }
 

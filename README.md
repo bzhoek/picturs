@@ -243,6 +243,16 @@ oval "end"
 
 An inch is 144 pixels, and text is 16 pixels high. That is the same as `set font 8pt`, because a point is 2 pixels. Lines of text are 20 pixels apart, and that distance grows with the size of the font.
 
+`bold`, `italic`, `mono`, `big` and `small` change the string before them. `big big` and `small small` go one step further:
+
+```pic
+box "Title" bold "subtitle" small italic
+arrow ln 3cm "fast" bold "mostly" small
+box "code" mono "LARGE" big big fit
+```
+
+![Text styles](tests/snapshots/diagram-text_styles.png)
+
 Text wraps inside a closed shape, and makes it higher when needed. `fit` makes the shape as large as its text instead. Together with a width, the text wraps and only the height fits:
 
 ```pic
