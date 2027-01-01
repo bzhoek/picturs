@@ -159,7 +159,7 @@ box "red" color red fill red text red thick
 
 ![Named colors](tests/snapshots/colors-palette.png)
 
-`grey` and `dgrey` also work. `color` accepts hex values too, such as `color #645590`.
+`grey`, `dgrey` and `lgrey` also work. All three accept hex values too, such as `color #645590 fill #E0DDE9 text #645590`. A hex value is used as it is, so `fill` does not make it lighter.
 
 ### Alignment
 

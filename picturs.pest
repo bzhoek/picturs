@@ -37,14 +37,14 @@ oval = { "oval" ~ identified? ~ closed_attributes }
 closed_attributes = { closed_attribute* }
 closed_attribute = _{ string | stroke | fill | width | height | padding | radius | space | location | endings | text_color | flow_cmd | same | thickness | effect }
 stroke = { ("stroke" | "color") ~ color }
-fill = { "fill" ~ id }
+fill = { "fill" ~ color }
 // the first match wins, so a name must come before its own prefix
 width = { ("width" | "wid" | "wd") ~ size_ }
 height = { ("ht" | "height") ~ size_ }
 padding = { ("pd" | "padding") ~ size_ }
 radius = { ("radius" | "rad" | "rd") ~ size_ }
 space = { ("space" | "sp") ~ size_ }
-text_color = { "text" ~ id }
+text_color = { "text" ~ color }
 
 color = _{ ( id | rgb) }
 rgb = ${ "#" ~ ASCII_HEX_DIGIT{6} }

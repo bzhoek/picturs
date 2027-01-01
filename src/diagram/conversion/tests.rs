@@ -86,8 +86,14 @@ mod colors {
   }
 
   #[test]
-  fn named_fill() {
-    for (string, color) in [("fill red", 0xFFFFC9C9), ("fill gray", 0xFFE9ECEF), ("fill dgray", 0xFF343A40)] {
+  fn fill() {
+    for (string, color) in [
+      ("fill red", 0xFFFFC9C9),
+      ("fill gray", 0xFFE9ECEF),
+      ("fill lgrey", 0xFFE9ECEF),
+      ("fill dgray", 0xFF343A40),
+      ("fill #645590", 0xFF645590),
+    ] {
       let pair = Conversion::pair_for(Rule::fill, string);
       assert_eq!(Conversion::fill_from(pair), Some(Color::from(color)), "{string}");
     }
@@ -97,6 +103,14 @@ mod colors {
   fn rgb_color() {
     let color = subject("color #645590");
     assert_eq!(color, Some(Color::from(0xFF645590)));
+  }
+
+  #[test]
+  fn grey_is_gray() {
+    for (grey, gray) in [("color grey", "color gray"), ("color dgrey", "color dgray"), ("color lgrey", "color lgray")] {
+      assert!(subject(gray).is_some(), "{gray}");
+      assert_eq!(subject(gray), subject(grey), "{grey}");
+    }
   }
 
   fn subject(string: &str) -> Option<Color> {

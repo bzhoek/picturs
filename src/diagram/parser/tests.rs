@@ -221,6 +221,14 @@ fn last_repeated_attribute_wins() {
 }
 
 #[test]
+fn hex_colors() {
+  let diagram = create_diagram("box \"a\" color #102030 fill #405060 text #a0B0c0 # comment\nbox");
+  let Node::Closed(ClosedAttributes { stroke, fill, text, .. }, ..) = &diagram.nodes[0] else { panic!("Expected Closed") };
+  assert_eq!([0xFF102030, 0xFF405060, 0xFFA0B0C0].map(Color::new), [*stroke, *fill, *text]);
+  assert_eq!(2, diagram.nodes.len());
+}
+
+#[test]
 fn canvas_with_long_names() {
   let diagram = create_diagram("canvas width 100 height 50");
   assert_eq!(vec![Node::Canvas(Size::new(100., 50.))], diagram.nodes);
