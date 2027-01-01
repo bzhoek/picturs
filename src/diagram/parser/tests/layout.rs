@@ -159,6 +159,9 @@ fn path_between_shapes() {
     ("path to b.s from a.s", vec![(54.5, 36.5), (254.5, 36.5)]),
     ("path from a.s 10 down to b.s 10 down", vec![(54.5, 36.5), (54.5, 46.5), (254.5, 36.5), (254.5, 46.5)]),
     ("path from 1/4 a.s 10 down", vec![(27.5, 36.5), (27.5, 46.5)]),
+    ("path from a.s to 1/4 b.s to b.s", vec![(54.5, 36.5), (227.5, 36.5), (254.5, 36.5)]),
+    ("path to 1/4 last box.s end 3/4 a.s", vec![(308.5, 0.5), (227.5, 36.5), (81.5, 36.5)]),
+    ("move to 1/4 a.s line 10 down", vec![(27.5, 36.5), (27.5, 46.5)]),
     ("path from a.s 10 down end b.s", vec![(54.5, 36.5), (54.5, 46.5), (254.5, 36.5)]),
     ("path from a.s end b.s 10 down", vec![(54.5, 36.5), (54.5, 46.5), (254.5, 36.5)]),
   ] {

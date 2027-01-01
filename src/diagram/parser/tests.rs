@@ -324,6 +324,7 @@ fn errors_have_line_and_column() {
     ("line from later.e box.later", (1, 11), "no earlier shape 'later'"),
     ("group {\n group {\n line from nope.e } }", (3, 12), "no earlier shape 'nope'"),
     ("box.a line from 1/0 a.e", (1, 19), "cannot divide by zero"),
+    ("box.a path to 1/0 a.e", (1, 17), "cannot divide by zero"),
     ("box\ntext", (2, 1), "text needs a string"),
   ] {
     let mut diagram = Diagram::inset((100, 100), (0., 0.));
