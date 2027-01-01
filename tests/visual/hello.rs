@@ -60,6 +60,30 @@ mod tests {
   }
 
   #[test]
+  fn line_breaks() {
+    let string = r#"
+      box "One" "two" "three" "four" "five"
+      arrow
+      box "One\ntwo\nthree\nfour\nfive"
+      arrow
+      box "One" "two" "three" "four and a half"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
+  fn cylinder_lines() {
+    let string = r#"
+      cylinder "One" "two"
+      arrow
+      cylinder "One" "two" "three"
+      arrow
+      cylinder "One" "two" "three" "four and a half"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn box_box() {
     let string = r#"
       continue down-left

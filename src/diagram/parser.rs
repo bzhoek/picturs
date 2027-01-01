@@ -201,7 +201,7 @@ impl<'i> Diagram<'i> {
     attrs.copy_same(index.last_closed(&name));
 
     let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config)
-      .unwrap_or_else(|| Self::paragraph_sized(attrs.title.as_deref(), attrs.size(defaults), config));
+      .unwrap_or_else(|| Self::paragraph_sized(attrs.title.as_deref(), attrs.size(defaults), Self::curves_height(&shape, attrs.radius), config));
     if name == ShapeName::Circle {
       size.width = size.height;
     }
@@ -221,7 +221,7 @@ impl<'i> Diagram<'i> {
     let direction = config.continuation.direction;
     let (paragraph, size) = Self::paragraph_fitted(&mut attrs, &Shape::Rectangle, config).unwrap_or_else(|| {
       let rect = Self::adjust_rect(&Rect::from_size(attrs.size(&config.rectangle)), direction, -attrs.space);
-      Self::paragraph_sized(attrs.title.as_deref(), rect.size(), config)
+      Self::paragraph_sized(attrs.title.as_deref(), rect.size(), 0., config)
     });
     let mut inner = Rect::from_point_and_size(*cursor, size);
     inner.bottom += attrs.padding; // for text
@@ -475,19 +475,33 @@ impl<'i> Diagram<'i> {
     Paragraph { text: title.into(), widths, height, size: Size::new(width, height) }
   }
 
-  fn paragraph_sized(title: Option<&str>, size: Size, config: &Config) -> (Option<Paragraph>, Size) {
-    let paragraph = title.map(|title| Self::paragraph_from(title, size.width, config));
-    let height = paragraph.as_ref().map_or(size.height, |paragraph| size.height.max(paragraph.height));
-    (paragraph, Size::new(size.width, height))
+  /// `reserved` is the part of the height that text cannot use
+  fn paragraph_sized(title: Option<&str>, size: Size, reserved: f32, config: &Config) -> (Option<Paragraph>, Size) {
+    let Some(title) = title else { return (None, size) };
+    let height = Self::wrapped_height(title, size.width, config);
+    let size = Size::new(size.width, size.height.max(height + reserved));
+    (Some(Paragraph { text: title.into(), widths: vec![], height, size }), size)
+  }
+
+  /// The text of a cylinder is below the ellipse at the top, and a bit below the center
+  fn curves_height(shape: &Shape, radius: f32) -> f32 {
+    match shape {
+      Shape::Cylinder => (radius * 2.5).ceil(),
+      _ => 0.
+    }
+  }
+
+  fn wrapped_height(title: &str, width: f32, config: &Config) -> f32 {
+    title.split('\n').map(|line| config.measure_strings(line, width - 2. * TEXT_PADDING).1).sum()
   }
 
   /// Sets the size that is not given explicitly, so that `same` can repeat it
   fn paragraph_fitted(attrs: &mut ClosedAttributes, shape: &Shape, config: &Config) -> Option<(Option<Paragraph>, Size)> {
     let title = attrs.title.as_deref().filter(|_| attrs.fit)?;
-    let lines = title.split('\n');
     let (width, text_height) = match attrs.width {
-      Some(width) => (width, lines.map(|line| config.measure_strings(line, width - 2. * TEXT_PADDING).1).sum()),
+      Some(width) => (width, Self::wrapped_height(title, width, config)),
       None => {
+        let lines = title.split('\n');
         let widest = lines.clone().map(|line| fonts::measure(line, &config.font)).fold(0., f32::max);
         (widest.ceil() + FIT_SPACE.0, lines.count() as f32 * fonts::line_height(&config.font))
       }
@@ -501,8 +515,7 @@ impl<'i> Diagram<'i> {
       // Pikchr treats it like a box, and then the outline runs through the first and last letter
       Shape::Ellipse => ((width * SQRT_2).ceil(), (height * SQRT_2).ceil()),
       Shape::Oval => (width.max(height), height),
-      // The text is below the ellipse at the top, and a bit below the center
-      Shape::Cylinder => (width, height + (attrs.radius * 2.5).ceil()),
+      Shape::Cylinder => (width, height + Self::curves_height(shape, attrs.radius)),
       // The text stays in the center, so the fold takes space at both sides
       Shape::File => (width, height + (attrs.radius * 2.).ceil()),
       _ => (width, height)
