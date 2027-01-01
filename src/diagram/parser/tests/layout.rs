@@ -95,6 +95,22 @@ fn location_from_corner() {
 }
 
 #[test]
+fn location_keeps_edge_of_last_shape() {
+  for (location, equal) in [
+    ("10 right last box.ne", "10 right from a.ne"),
+    ("10 right from box.ne", "10 right from a.ne"),
+    (".nw 10 right 20 down last box.s", ".nw 10 right 20 down from a.s"),
+    ("10 down last 1/4 box.s", "10 down from 1/4 a.s"),
+    ("10 right last box.c", "10 right from a.c"),
+    ("10 right last box", "10 right from a.e"),
+    ("10 down from box", "10 down from a.s"),
+  ] {
+    let string = format!("box.a circle.b {location}");
+    assert_eq!(rect_of(&format!("box.a circle.b {equal}"), "b"), rect_of(&string, "b"), "{string}");
+  }
+}
+
+#[test]
 fn corners_of_round_shapes_are_on_outline() {
   let corner = 36. * std::f32::consts::FRAC_1_SQRT_2;
   for (shape, edge, point) in [

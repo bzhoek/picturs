@@ -371,8 +371,10 @@ impl Conversion {
     let mut object: Option<ObjectEdge> = None;
     let mut directions: Vec<Displacement> = vec![];
     let mut edge: Option<Edge> = None;
+    let mut has_edge = false;
 
     for pair in pair.into_inner() {
+      has_edge |= matches!(pair.as_rule(), Rule::last_object | Rule::from_object) && Rules::dig_rule(&pair, Rule::edge_point).is_some();
       match pair.as_rule() {
         Rule::edge_point => { edge = Some(Self::edge_from(pair)); }
         Rule::rel_movement => {
@@ -387,7 +389,7 @@ impl Conversion {
 
     if let Some(movement) = directions.first() {
       if let Some(object) = object.as_mut() {
-        if ShapeName::some(object.id.as_str()).is_some() {
+        if !has_edge && ShapeName::some(object.id.as_str()).is_some() {
           object.edge = movement.edge.clone()
         }
       }
