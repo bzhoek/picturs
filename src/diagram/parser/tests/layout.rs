@@ -646,6 +646,39 @@ fn space_shrinks_box_in_direction() {
 }
 
 #[test]
+fn space_shrinks_every_shape() {
+  for shape in ["cylinder", "diamond", "ellipse", "file", "oval", "circle"] {
+    for (flow, along, across) in [("", 8., 0.), ("down", 0., 8.)] {
+      // A circle stays round
+      let (dx, dy) = if shape == "circle" { (8., 8.) } else { (along, across) };
+      let plain = format!("{flow} {shape}.a {shape}.b");
+      let (a, b) = (rect_of(&plain, "a"), rect_of(&plain, "b"));
+      for string in [format!("{flow} {shape}.a sp 8 {shape}.b"), format!("{flow} set {shape} sp 8 {shape}.a {shape}.b")] {
+        let spaced = rect_of(&string, "a");
+        assert_eq!((a.width() - dx, a.height() - dy), (spaced.width(), spaced.height()), "{string}");
+        let next = rect_of(&string, "b");
+        assert_eq!(if flow.is_empty() { b.left } else { b.top }, if flow.is_empty() { next.left } else { next.top }, "{string}");
+      }
+    }
+  }
+}
+
+#[test]
+fn space_comes_after_content() {
+  for shape in ["group.a {} { box }", "circle.a \"aaa\" fit {}", "oval.a \"aaa\" fit {}"] {
+    let (plain, spaced) = (shape.replace("{} ", "").replace(" {}", ""), shape.replace("{}", "sp 8"));
+    assert_eq!(rect_of(&plain, "a"), rect_of(&spaced, "a"), "{spaced}");
+    assert_eq!(rect_of(&plain, "a").right + 8., rect_of(&format!("{spaced} box.b"), "b").left, "{spaced}");
+  }
+}
+
+#[test]
+fn edges_are_on_the_shape_with_space() {
+  assert_eq!((64.5, 0.5), points_of("circle.a sp 8 line from a.e")[0]);
+  assert_eq!((50.5, -35.5), points_of("ellipse.a sp 8 line from a.n")[0]);
+}
+
+#[test]
 fn padding_moves_next_box() {
   let string = "box.a pd 8 box.b";
   assert_eq!(ltrb(0.5, -39.5, 108.5, 40.5), rect_of(string, "a"));

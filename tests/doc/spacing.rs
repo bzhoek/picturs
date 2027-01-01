@@ -13,6 +13,22 @@ mod tests {
   }
 
   #[test]
+  fn space() {
+    let string = r#"
+      box.a "box" sp 8
+      circle "circle" sp 8
+      cylinder "cylinder" sp 8
+      diamond "diamond" sp 8
+      ellipse "ellipse" sp 8
+      file "file" sp 8
+      oval "oval" sp 8
+      group sp 8 color black { box "group" }
+      box "box"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn shrink() {
     let string = r#"
       group color blue {

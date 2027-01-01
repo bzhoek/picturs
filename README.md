@@ -166,7 +166,9 @@ After a `line`, `sline`, `arrow` or `arc` the next shape continues at its end, i
 There are a few ways to create space between shapes: shrinking from the bounding box, expanding the bounding box and 
 moving the bounding box.
 
-Shrinking leaves the dimensions of the bounding box intact, so they are known and can be used for math relative to the box size. For example, you want to render a keyboard where the special keys are a ratio of the normal keys. When space between the keys comes from shrinking the boxes, it is easy to make the right and left edges of the rows aligned.
+Shrinking leaves the dimensions of the bounding box intact, so they are known and can be used for math relative to the box size. For example, you want to render a keyboard where the special keys are a ratio of the normal keys. When space between the keys comes from shrinking the boxes, it is easy to make the right and left edges of the rows aligned. `space` does this for every closed shape, in the direction of the flow. A `circle` stays round. A `group` and a shape with `fit` get their size from the content, so they keep it and the space comes after them.
+
+![Space after every shape](tests/snapshots/spacing-space.png)
 
 Expanding the bounding box gives it more space in its container, and leaves space between itself and the next shape.
 
@@ -265,7 +267,7 @@ The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/
 | arrow     | 0.5" long                                      |
 | move      | 0.5" long                                      |
 
-`set` changes the defaults of a closed shape for the statements after it. It accepts `width`, `height`, `radius`, `padding`, `color`, `fill`, `text`, a thickness, `dashed` and `dotted`, and for a `box` also `space`. A `circle` takes its size from `height`, otherwise `width`, otherwise `radius`.
+`set` changes the defaults of a closed shape for the statements after it. It accepts `width`, `height`, `radius`, `padding`, `space`, `color`, `fill`, `text`, a thickness, `dashed` and `dotted`. A `circle` takes its size from `height`, otherwise `width`, otherwise `radius`.
 
 `set line` changes the `length`, `color`, thickness and style of every `line`, `sline`, `arrow`, `arc` and `path`. `set arrow` only changes arrows:
 

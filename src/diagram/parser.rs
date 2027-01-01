@@ -188,7 +188,9 @@ impl<'i> Diagram<'i> {
     let used = Self::group_rect(&bounds, &attrs.title, attrs.padding, config);
 
     index.add_closed(ShapeName::Group, &attrs, used);
-    Ok((used, Node::Group(attrs, used, nodes)))
+    // The content determines the size, so a group cannot shrink
+    let bounds = Self::adjust_rect(&used, config.continuation.direction, attrs.space);
+    Ok((bounds, Node::Group(attrs, used, nodes)))
   }
 
   fn group_rect(bounds: &Rect, title: &[StyledText], padding: f32, config: &Config) -> Rect {
@@ -218,8 +220,14 @@ impl<'i> Diagram<'i> {
     }
     attrs.copy_same(index.last_closed(&name));
 
+    let direction = config.continuation.direction;
     let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config).unwrap_or_else(|| {
       let (title, size) = (&attrs.title, attrs.size(defaults));
+      let size = match shape {
+        // Otherwise it is not round anymore
+        Shape::Circle => Size::new(size.width - attrs.space, size.height - attrs.space),
+        _ => Self::adjust_rect(&Rect::from_size(size), direction, -attrs.space).size()
+      };
       match shape {
         Shape::Diamond => Self::paragraph_in_diamond(title, size, config),
         _ => Self::paragraph_sized(title, size, Self::curves_height(&shape, attrs.radius), config)
@@ -235,7 +243,8 @@ impl<'i> Diagram<'i> {
     index.position_rect(&attrs.location, &mut used);
     index.add_closed(name, &attrs, used);
 
-    (used, Node::Closed(attrs, used, paragraph, shape))
+    let bounds = Self::adjust_rect(&used, direction, attrs.space);
+    (bounds, Node::Closed(attrs, used, paragraph, shape))
   }
 
   fn box_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
