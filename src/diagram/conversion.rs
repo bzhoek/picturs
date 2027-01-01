@@ -195,7 +195,24 @@ impl Conversion {
     let (rect_edge, caption_edge) = alignment.unwrap_or((Edge::center(), Edge::below()));
     let text = text.unwrap();
     let bounds = config.measure_string(&text);
-    Caption { text, rect_edge, caption_edge, bounds, opaque }
+    let line_height = fonts::line_height(&config.font);
+    Caption { text, rect_edge, caption_edge, bounds, line_height, opaque }
+  }
+
+  /// Without alignment the first caption goes above the center and the others below it, unless another is above already
+  pub(crate) fn captions_from(pairs: Vec<Pair<Rule>>, config: &Config) -> Vec<Caption> {
+    let is_aligned = |pair: &Pair<Rule>| Rules::find_rule(pair, Rule::alignment).is_some();
+    let aligned: Vec<bool> = pairs.iter().map(is_aligned).collect();
+    let mut captions: Vec<Caption> = pairs.into_iter().map(|pair| Self::caption_from(pair, config)).collect();
+
+    let mut above_is_taken = captions.iter().zip(&aligned).any(|(caption, aligned)| *aligned && caption.caption_edge.y > 0.);
+    for (caption, _) in captions.iter_mut().zip(aligned).filter(|(_, aligned)| !aligned) {
+      if above_is_taken {
+        caption.caption_edge = Edge::above();
+      }
+      above_is_taken = true;
+    }
+    captions
   }
 
   pub(crate) fn movement_from(pair: Pair<Rule>, unit: &Unit) -> Movement {

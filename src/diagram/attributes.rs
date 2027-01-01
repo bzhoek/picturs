@@ -4,7 +4,7 @@ use crate::diagram::parser::Rule;
 use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, Movement, ObjectEdge, Radius, ShapeConfig, THICKNESS};
 use crate::skia::Effect;
 use pest::iterators::Pair;
-use skia_safe::{Color, Size};
+use skia_safe::{Color, Point, Size};
 
 pub(crate) type EdgeMovement = (Edge, Vec<Displacement>, ObjectEdge);
 
@@ -95,15 +95,13 @@ pub struct OpenAttributes<'a> {
   pub(crate) id: Option<&'a str>,
   pub(crate) same: bool,
   pub(crate) route: bool,
-  pub(crate) caption: Option<Caption>,
+  pub(crate) captions: Vec<Caption>,
   pub(crate) length: f32,
   pub(crate) radius: Option<Radius>,
   pub(crate) turn: Option<Turn>,
   pub(crate) endings: Endings,
   pub(crate) source: Option<ObjectEdge>,
   pub(crate) target: Option<ObjectEdge>,
-  /// The first relative movement, only paths and arcs use all `movements`
-  pub(crate) movement: Option<Displacement>,
   pub(crate) movements: Vec<Movement>,
   pub(crate) stroke: Option<Color>,
   pub(crate) thickness: f32,
@@ -128,10 +126,13 @@ impl<'a> OpenAttributes<'a> {
   }
 
   fn read(&mut self, pair: &Pair<'a, Rule>, config: &Config) {
+    let captions = pair.clone().into_inner().filter(|pair| pair.as_rule() == Rule::caption).collect();
+    self.captions = Conversion::captions_from(captions, config);
+
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
         Rule::endings => self.endings = Conversion::endings_from(pair),
-        Rule::caption => self.caption = Some(Conversion::caption_from(pair, config)),
+        Rule::caption => {}
         Rule::length => self.length = Conversion::length_from(pair, &config.unit).pixels(),
         Rule::radius => self.radius = Some(Conversion::length_from(pair, &config.unit).pixels()),
         Rule::same => self.same = true,
@@ -143,15 +144,19 @@ impl<'a> OpenAttributes<'a> {
         Rule::thickness => self.thickness = Conversion::thickness_from(pair),
         Rule::effect => self.effect = Conversion::effect_from(pair),
         Rule::rel_movement | Rule::abs_movement => {
-          let movement = Conversion::movement_from(pair, &config.unit);
-          if let (None, Movement::Relative { displacement }) = (&self.movement, &movement) {
-            self.movement = Some(displacement.clone());
-          }
-          self.movements.push(movement)
+          self.movements.push(Conversion::movement_from(pair, &config.unit))
         }
         _ => panic!("Unexpected {:?}", pair)
       }
     });
+  }
+
+  /// Lines and arrows are straight, so their relative movements add up to one
+  pub(crate) fn total_movement(&self) -> Option<Point> {
+    self.movements.iter().filter_map(|movement| match movement {
+      Movement::Relative { displacement } => Some(displacement.offset()),
+      _ => None
+    }).reduce(|total, offset| total + offset)
   }
 
   pub(crate) fn copy_same(&mut self, last: Option<&OpenAttributes>) {
@@ -162,10 +167,7 @@ impl<'a> OpenAttributes<'a> {
     if self.movements.is_empty() {
       self.movements.clone_from(&last.movements);
     }
-    if self.movement.is_none() {
-      self.movement.clone_from(&last.movement);
-    }
-    if let (Some(caption), Some(last)) = (&mut self.caption, &last.caption) {
+    for (caption, last) in self.captions.iter_mut().zip(&last.captions) {
       caption.rect_edge = last.rect_edge.clone();
       caption.caption_edge = last.caption_edge.clone();
       caption.opaque = last.opaque;
@@ -212,7 +214,6 @@ mod tests {
     assert_eq!(Some(Color::from(0xFFE03131)), attrs.stroke);
     assert_eq!(THICKNESS * 1.5, attrs.thickness);
     assert_eq!(6, attrs.movements.len());
-    assert!(matches!(&attrs.caption, Some(Caption { text, .. } ) if text == "jQuery 😇"));
-    assert_eq!("jQuery 😇", attrs.caption.unwrap().text);
+    assert!(matches!(&attrs.captions[..], [Caption { text, .. }] if text == "jQuery 😇"));
   }
 }

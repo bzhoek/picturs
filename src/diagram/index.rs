@@ -176,47 +176,23 @@ impl<'a> Index<'a> {
     })
   }
 
-  pub fn points_from(&self, start: &Point, source: &Option<ObjectEdge>, movement: &Option<Displacement>, target: &Option<ObjectEdge>, route: bool) -> Vec<Point> {
-    let mut movements = vec![];
-    let mut points = vec![];
-    if let Some(object) = source {
-      movements.push(Movement::ObjectStart { object: object.clone() })
-    } else {
-      points.push(*start);
-    }
-    if let Some(movement) = movement {
-      movements.push(Movement::Relative { displacement: movement.clone() })
-    }
-    if let Some(object) = target {
-      movements.push(Movement::ObjectEnd { object: object.clone() })
-    }
-    self.add_movements_as_points(start, &movements, route, &mut points);
-    points
-  }
+  pub fn points_from(&self, start: &Point, source: &Option<ObjectEdge>, movement: Option<Point>, target: &Option<ObjectEdge>, route: bool) -> Vec<Point> {
+    let point_of = |object| self.point_from(object).unwrap_or_else(|| panic!("Index to have {:?}", object));
 
-  /// add points from movements to a vector
-  pub fn add_movements_as_points(&self, start: &Point, movements: &[Movement], route: bool, points: &mut Vec<Point>) {
-    let mut last = *start;
-    for movement in movements.iter() {
-      match movement {
-        Movement::ObjectEnd { object } => {
-          let terminal = self.point_from(object).unwrap_or_else(|| panic!("Index to have {:?}", object));
-          if route {
-            if let Some(point) = Self::straighten_point(last, terminal, object.edge.vertical()) {
-              points.push(point);
-            }
-          }
-          last = terminal;
-        }
-        Movement::ObjectStart { object } => {
-          last = self.point_from(object).unwrap_or_else(|| panic!("Index to have {:?}", object));
-        }
-        Movement::Relative { displacement: movement } => {
-          last = last.add(movement.offset());
-        }
-      }
+    let mut last = source.as_ref().map_or(*start, point_of);
+    let mut points = vec![last];
+    if let Some(movement) = movement {
+      last = last.add(movement);
       points.push(last);
     }
+    if let Some(object) = target {
+      let terminal = point_of(object);
+      if route {
+        points.extend(Self::straighten_point(last, terminal, object.edge.vertical()));
+      }
+      points.push(terminal);
+    }
+    points
   }
 
   fn straighten_point(last: Point, current: Point, vertical: bool) -> Option<Point> {
@@ -236,10 +212,6 @@ impl<'a> Index<'a> {
       match movement {
         Movement::Relative { displacement: movement } => {
           point = point.add(movement.offset());
-          point
-        }
-        Movement::ObjectStart { object } => {
-          point = self.point_from(object).unwrap_or_else(|| panic!("Index to have {:?}", object));
           point
         }
         Movement::ObjectEnd { object } => {

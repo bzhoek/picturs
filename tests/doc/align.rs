@@ -33,6 +33,23 @@ mod tests {
   }
 
   #[test]
+  fn multiple_captions() {
+    let string = r#"
+      set line ln 3cm
+      arrow "first" "second"
+      flow 1cm
+      line "above" above "below" below
+      flow 1cm
+      arrow "two lines" above "above" above "below" "and" "more"
+      flow 1cm
+      line "opaque" center opaque "center" center opaque
+      flow 1cm
+      line 2cm down "left" left "side" left "right" right
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn dot_caption() {
     let string = r#"
       dot color red rad 4pt "N" above

@@ -58,6 +58,15 @@ box.b "B" 1in right
 path from a.s 1cm down to b.s
 ```
 
+A `line` or `arrow` is straight, so several movements add up to one. A `path` turns a corner at every movement:
+
+```pic
+arrow 1in right 1cm down
+path 1in right 1cm down
+```
+
+`->`, `<-` and `<->` draw arrowheads and `*-*` dots at the ends of a `path`, `line` or `arc`.
+
 Connections and paths can be `dashed` or `dotted`, like the outline of closed shapes:
 
 ```pic
@@ -257,6 +266,15 @@ The position of captions on lines and arrows is determined by the alignment suff
 For vertical lines the alignment is `left` and `right`. Without a suffix the caption is just above the center, and `center` puts it on the line.
 
 ![Left and right](tests/snapshots/align-left_right.png)
+
+With more than one caption, the first one without a suffix goes above the center and the others below it. When a caption is already above, they all go below. Captions in the same place become lines of text:
+
+```pic
+line "first" "second"
+line "two lines" above "above" above "below" below
+```
+
+![Multiple captions](tests/snapshots/align-multiple_captions.png)
 
 ### Edges
 

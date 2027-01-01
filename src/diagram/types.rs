@@ -52,13 +52,13 @@ pub enum Shape {
   File,
   Text(Paragraph, Option<EdgeMovement>),
 
-  Arc(Arc, Option<Caption>, Endings),
-  Arrow(Vec<Point>, Option<Caption>, Endings),
-  Line(Vec<Point>, Option<Caption>, Endings),
-  Sline(Vec<Point>, Option<Caption>, Endings),
-  Path(Vec<Point>, Option<Caption>),
+  Arc(Arc, Vec<Caption>, Endings),
+  Arrow(Vec<Point>, Vec<Caption>, Endings),
+  Line(Vec<Point>, Vec<Caption>, Endings),
+  Sline(Vec<Point>, Vec<Caption>, Endings),
+  Path(Vec<Point>, Vec<Caption>, Endings),
 
-  Dot(Point, Radius, Option<Caption>),
+  Dot(Point, Radius, Vec<Caption>),
 }
 
 #[derive(Debug, PartialEq)]
@@ -75,11 +75,29 @@ pub struct Caption {
   pub rect_edge: Edge, // to edge of containing rect
   pub caption_edge: Edge, // to edge of caption
   pub bounds: Rect,
+  pub line_height: f32,
   pub opaque: bool,
 }
 
 impl Caption {
-  
+  /// Captions in the same place become lines of text, in the order that they are written
+  pub fn place_all(captions: &[Caption], used: &Rect) -> Vec<Rect> {
+    captions.iter().enumerate().map(|(index, caption)| {
+      let (before, after) = captions.split_at(index);
+      let lines_before = before.iter().filter(|other| other.is_at_same_place(caption, used)).count() as f32;
+      let lines_after = after[1..].iter().filter(|other| other.is_at_same_place(caption, used)).count() as f32;
+      // A caption above its point grows up, one below it grows down, and others to both sides
+      let up = 0.5 + caption.caption_edge.y;
+      let lines = lines_before * (1. - up) - lines_after * up;
+      caption.place_in_rect(used).with_offset((0., lines * caption.line_height))
+    }).collect()
+  }
+
+  fn is_at_same_place(&self, other: &Caption, used: &Rect) -> bool {
+    self.rect_edge.edge_point(used) == other.rect_edge.edge_point(used)
+      && (self.caption_edge.x, self.caption_edge.y) == (other.caption_edge.x, other.caption_edge.y)
+  }
+
   pub fn padding() -> (f32, f32) {
     (TEXT_PADDING, TEXT_PADDING / 2.)
   }
@@ -633,9 +651,6 @@ impl Length {
 pub enum Movement {
   Relative {
     displacement: Displacement,
-  },
-  ObjectStart {
-    object: ObjectEdge,
   },
   ObjectEnd {
     object: ObjectEdge,
