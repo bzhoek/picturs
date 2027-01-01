@@ -370,21 +370,24 @@ impl Conversion {
     let mut has_edge = false;
 
     for pair in pair.into_inner() {
-      has_edge |= matches!(pair.as_rule(), Rule::last_object | Rule::from_object | Rule::nth_object) && Rules::dig_rule(&pair, Rule::edge_point).is_some();
       match pair.as_rule() {
+        rule if rule.is_location_object() => {
+          has_edge = Rules::dig_rule(&pair, Rule::edge_point).is_some();
+          object = Some(Self::fraction_edge_from(pair));
+        }
         Rule::edge_point => { edge = Some(Self::edge_from(pair)); }
         Rule::rel_movement => {
           let movement = Self::displacement_from(pair, unit);
           directions.push(movement);
         }
-        Rule::last_object | Rule::from_object | Rule::nth_object => { object = Some(Self::fraction_edge_from(pair)); }
         _ => {}
       }
     };
 
     if let Some(movement) = directions.first() {
       if let Some(object) = object.as_mut() {
-        if !has_edge && object.id.split_whitespace().last().and_then(ShapeName::some).is_some() {
+        let is_id = object.id != "last" && !object.id.contains(char::is_whitespace) && ShapeName::some(&object.id).is_none();
+        if !has_edge && !is_id {
           object.edge = movement.edge.clone()
         }
       }

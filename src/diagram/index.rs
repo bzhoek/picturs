@@ -41,6 +41,17 @@ impl ShapeName {
     }
   }
 
+  /// Without a position these could be ids, so `from line` is not the last line, but `last line` is
+  fn positioned(name: &str) -> Option<Self> {
+    match name {
+      "arrow" => Some(ShapeName::Arrow),
+      "dot" => Some(ShapeName::Dot),
+      "line" => Some(ShapeName::Line),
+      "path" => Some(ShapeName::Path),
+      _ => Self::some(name)
+    }
+  }
+
   /// The corners around these shapes are not on their outline
   pub(crate) fn outline_edge(&self, edge: &Edge, size: Size, radius: Radius) -> Edge {
     match self {
@@ -251,11 +262,12 @@ impl<'a> Index<'a> {
       [ordinal, "last", name] => self.shapes_named(name)?.rev().nth(Self::offset_of(ordinal)?),
       [ordinal, name] => self.shapes_named(name)?.nth(Self::offset_of(ordinal)?),
       _ => self.shapes.iter().find(|shape| shape.id.as_deref() == Some(other))
+        .or_else(|| self.shapes.last().filter(|_| other == "last"))
     }
   }
 
   fn shapes_named(&self, name: &str) -> Option<impl DoubleEndedIterator<Item=&IndexedShape>> {
-    let name = ShapeName::some(name)?;
+    let name = ShapeName::positioned(name)?;
     Some(self.shapes.iter().filter(move |shape| shape.name == name))
   }
 

@@ -24,7 +24,7 @@ fn check_inner(pair: &Pair<Rule>, index: &Index) -> Result<(), ParseError> {
     Rule::fraction => check_fraction(&inner),
     Rule::object_edge => {
       // Only a location can leave out the position before the type, as in `from box`
-      let by_type = matches!(pair.as_rule(), Rule::last_object | Rule::from_object | Rule::nth_object);
+      let by_type = pair.as_rule().is_location_object();
       check_object(&inner, index, by_type)
     }
     _ => check_inner(&inner, index)
