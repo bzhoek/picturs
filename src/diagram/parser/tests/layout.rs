@@ -736,6 +736,33 @@ fn next_shape_starts_at_end_of_arc() {
 }
 
 #[test]
+fn next_shape_continues_at_end_of_line() {
+  let boxes = "box.a box.b 100px right 200px down from a.se";
+  let (a, b) = (rect_of(boxes, "a"), rect_of(boxes, "b"));
+  for shape in ["line", "arrow", "sline"] {
+    for (string, end) in [
+      (format!("{boxes} {shape} from a.e end b.w dot.c"), (b.left, b.center_y())),
+      (format!("{boxes} {shape} from b.w end a.e dot.c"), (a.right, a.center_y())),
+      (format!("{boxes} {shape} from a.s end b.n \"caption\" below dot.c"), (b.center_x(), b.top)),
+      (format!("{boxes} down {shape} from a.s end b.n dot.c"), (b.center_x(), b.top)),
+      (format!("{boxes} {shape} from a.s 30px left dot.c"), (a.center_x() - 30., a.bottom)),
+      (format!("{boxes} {shape} from a.s 30px down dot.c"), (a.center_x(), a.bottom + 30.)),
+    ] {
+      let Some(Node::Open(_, _, Shape::Dot(point, ..))) = create_diagram(&string).nodes.pop() else { panic!("Expected dot") };
+      assert_eq!(Point::from(end), point, "{string}");
+    }
+  }
+}
+
+#[test]
+fn next_shape_goes_beside_a_path() {
+  for path in ["path 10px right 20px down", "path 10px right 20px down close"] {
+    let rect = rect_of(&format!("{path} box.a"), "a");
+    assert_eq!((10.5, 10.5), (rect.left, rect.center_y()), "{path}");
+  }
+}
+
+#[test]
 fn movements_of_a_line_add_up() {
   for shape in ["line", "arrow", "sline"] {
     for (attributes, points) in [

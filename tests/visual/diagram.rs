@@ -274,6 +274,19 @@ mod tests {
   }
 
   #[test]
+  fn continue_after_slanted_line() {
+    let string = r#"
+      box.a "A"
+      box.b "B" 1in right 1in down from a.se
+      arrow from a.e to b.n
+      arrow "continues" color red
+      line from b.w to a.s
+      arrow ln 1cm color blue
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn font_in_group() {
     let string = r#"
       group "Title" color black { set font 16pt box "B" }

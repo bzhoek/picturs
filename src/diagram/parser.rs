@@ -71,9 +71,11 @@ impl<'i> Diagram<'i> {
       if let Some((rect, node)) = result {
         match node {
           Node::Open(_, _, Shape::Arc(ref arc, ..)) => cursor = arc.end,
-          // The middle of the side is not where a diagonal line ends
-          Node::Open(ref attrs, _, Shape::Line(ref points, ..) | Shape::Arrow(ref points, ..) | Shape::Sline(ref points, ..))
-          if attrs.movements.len() > 1 => cursor = points[points.len() - 1],
+          // The middle of the side is not where a slanted line ends.
+          // A path can be the outline of a shape, so what follows goes beside it.
+          Node::Open(_, _, Shape::Line(ref points, ..) | Shape::Arrow(ref points, ..) | Shape::Sline(ref points, ..)) => {
+            cursor = points[points.len() - 1]
+          }
           Node::Open(_, rect, _) => cursor = config.continuation.end.edge_point(&rect),
           _ => cursor = config.continuation.end.edge_point(&rect)
         }
