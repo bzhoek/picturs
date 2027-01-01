@@ -555,6 +555,16 @@ fn every_string_has_its_own_style() {
 }
 
 #[test]
+fn text_has_a_line_for_every_string() {
+  let height = |string: &str| rect_of(string, "a").height();
+  let one = height("text.a \"one\"");
+  assert_eq!(one + 20., height("text.a \"one\" \"two\""));
+  assert_eq!(one + 20., height("text.a \"one\\ntwo\" fit"));
+  assert_eq!(one + 25. + 13., height("text.a \"one\" bold \"two\" big \"three\" small small fit"));
+  assert_eq!(rect_of("text.a \"longest\" fit", "a").width(), rect_of("text.a \"a\" \"longest\" \"b\" fit", "a").width());
+}
+
+#[test]
 fn same_repeats_size() {
   for shape in ["box", "cylinder", "diamond", "ellipse", "file", "oval"] {
     let string = format!("{shape} wd 100 ht 60 {shape}.b same");

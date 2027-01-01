@@ -229,6 +229,16 @@ mod tests {
   }
 
   #[test]
+  fn text_with_several_strings() {
+    let string = r#"
+      text "Title" big bold "a subtitle that has to wrap" italic "last\nlines" fill yellow
+      move
+      text "fitted" bold "on two lines" small fit fill blue
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn font_in_group() {
     let string = r#"
       group "Title" color black { set font 16pt box "B" }

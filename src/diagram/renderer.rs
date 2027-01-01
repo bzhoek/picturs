@@ -87,8 +87,12 @@ impl Renderer {
           if canvas.is_visible() {
             Self::draw_closed(canvas, &used, *radius, shape);
           }
-          if let Shape::Text(paragraph, _) = shape {
-            Self::render_text(canvas, &used, paragraph);
+          if let Shape::Text(paragraphs, _) = shape {
+            let mut rect = used;
+            for paragraph in paragraphs {
+              Self::render_text(canvas, &rect, paragraph);
+              rect.top += paragraph.height;
+            }
           }
 
           let connector = location.as_ref().filter(|(_, displacements, _)| !displacements.is_empty());

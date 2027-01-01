@@ -50,7 +50,7 @@ pub enum Shape {
   Cylinder,
   Diamond,
   File,
-  Text(Paragraph, Option<EdgeMovement>),
+  Text(Vec<Paragraph>, Option<EdgeMovement>),
 
   Arc(Arc, Vec<Caption>, Endings),
   Arrow(Vec<Point>, Vec<Caption>, Endings),

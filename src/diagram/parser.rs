@@ -379,28 +379,30 @@ impl<'i> Diagram<'i> {
 
   fn text_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index, cursor: &Point) -> (Rect, Node<'a>) {
     let id = Conversion::identified_in(pair);
-    let title = Conversion::string_in(pair, Rule::inner).unwrap();
     let attributes = Rules::find_rule(pair, Rule::text_attributes).unwrap();
-    let style = Conversion::texts_from(&attributes)[0].style;
-    let font = style.apply(&config.font);
-    let texts = vec![StyledText { text: title.into(), style }];
     let location = Conversion::location_for(pair, &config.unit);
 
-    let fit = Rules::dig_rule(&attributes, Rule::fit);
-    let paragraph = match fit {
-      Some(_) => {
-        let width = Config::measure_in(title, &font).width();
-        let height = fonts::line_height(&font);
-        Paragraph { texts, widths: vec![width], height, size: Size::new(width, height) }
-      }
-      None => {
-        let width = Conversion::width_into(&attributes, &config.unit).unwrap_or(config.text.width);
-        let (widths, height) = Config::measure_strings(title, &font, width - 2. * TEXT_PADDING);
-        Paragraph { texts, widths, height, size: Size::new(width, height) }
-      }
-    };
+    let fit = Rules::dig_rule(&attributes, Rule::fit).is_some();
+    let width = Conversion::width_into(&attributes, &config.unit).unwrap_or(config.text.width);
+    let paragraphs: Vec<Paragraph> = Conversion::texts_from(&attributes).iter().flat_map(|StyledText { text, style }| {
+      let font = style.apply(&config.font);
+      text.split('\n').map(move |line| {
+        let texts = vec![StyledText { text: line.into(), style: *style }];
+        if fit {
+          let width = Config::measure_in(line, &font).width();
+          let height = fonts::line_height(&font);
+          Paragraph { texts, widths: vec![width], height, size: Size::new(width, height) }
+        } else {
+          let (widths, height) = Config::measure_strings(line, &font, width - 2. * TEXT_PADDING);
+          Paragraph { texts, widths, height, size: Size::new(width, height) }
+        }
+      })
+    }).collect();
 
-    let mut used = Rect::from_point_and_size(*cursor, paragraph.size);
+    let size = paragraphs.iter().fold(Size::default(), |size, Paragraph { size: line, .. }| {
+      Size::new(size.width.max(line.width), size.height + line.height)
+    });
+    let mut used = Rect::from_point_and_size(*cursor, size);
     used.bottom += BLOCK_PADDING;
 
     Self::adjust_topleft(&config.continuation, &mut used);
@@ -408,7 +410,7 @@ impl<'i> Diagram<'i> {
 
     index.insert_shape(ShapeName::Text, id, used);
 
-    let shape = Shape::Text(paragraph, location.clone());
+    let shape = Shape::Text(paragraphs, location.clone());
     let mut attrs = ClosedAttributes {
       id,
       width: Some(used.width()),
