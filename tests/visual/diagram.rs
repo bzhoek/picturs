@@ -157,6 +157,22 @@ mod tests {
   }
 
   #[test]
+  fn dashed_and_dotted() {
+    let string = r#"
+      box.a "A"
+      box.b "B" 1in right from a.e
+      box.c "C" 1in right from b.e
+      arrow from a.e end b.w dashed "dashed" above
+      arrow from b.e end c.w dotted <-> "dotted" above
+      arc from a.n end b.n cw -> dashed color red thick
+      arc from b.n end c.n cw dotted *->
+      line from a.s 1cm down end c.s route dashed "opaque" center opaque
+      box "D" 1in right from c.e <-> dashed
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn top_down_line() {
     let string = r#"
       continue down-left

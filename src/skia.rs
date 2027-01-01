@@ -168,8 +168,13 @@ impl Canvas {
     self.paint.set_style(PaintStyle::Stroke);
     self.paint.set_stroke_width(width);
     self.paint.set_color(color);
-    // Lines with an odd width start in the middle of a pixel, but dashes have to end on a whole one
-    let phase = if width % 2. == 1. { 0.5 } else { 0. };
+    // Shapes with an odd width start in the middle of a pixel, but dashes have to end on a whole one
+    self.set_effect(effect, if width % 2. == 1. { 0.5 } else { 0. });
+  }
+
+  /// `phase` is the length to skip from the first dash
+  pub(crate) fn set_effect(&mut self, effect: &Effect, phase: f32) {
+    let width = self.paint.stroke_width();
     let effect = match effect {
       Effect::Dashed => PathEffect::dash(&[DASH, DASH], phase),
       Effect::Dotted => PathEffect::dash(&[width.max(2.), DASH], phase),
