@@ -114,6 +114,42 @@ fn location_from_type_of_shape() {
 }
 
 #[test]
+fn location_from_nth_shape() {
+  for (by_position, by_id) in [
+    ("10 down first box", "10 down from a.s"),
+    ("10 down 1st box", "10 down from a.s"),
+    ("10 down from 2nd \t box", "10 down from c.s"),
+    ("10 down 3rd box.se", "10 down from d.se"),
+    ("10 right 1st circle", "10 right from b.e"),
+    (".nw 10 right 20 down 1/4 2nd box.s", ".nw 10 right 20 down from 1/4 c.s"),
+    (".n at first box.s", ".n at from a.s"),
+    (".n at from first box.s", ".n at from a.s"),
+  ] {
+    let string = |location: &str| format!("box.a circle.b box.c group {{ box.d }} oval.e {location}");
+    assert_eq!(rect_of(&string(by_id), "e"), rect_of(&string(by_position), "e"), "{by_position}");
+  }
+}
+
+#[test]
+fn connection_to_nth_shape() {
+  let shapes = "box.a circle.b 1cm right box.c 1cm down";
+  for (by_position, by_id) in [
+    ("line from first box.s to 2nd box.n", "line from a.s to c.n"),
+    ("line from 1st circle to 1/4 2nd box.n", "line from b to 1/4 c.n"),
+    ("sline from first box.e end 1st circle.w", "sline from a.e end b.w"),
+    ("arrow from 1st circle.s to 2nd box.ne", "arrow from b.s to c.ne"),
+  ] {
+    assert_eq!(points_of(&format!("{shapes} {by_id}")), points_of(&format!("{shapes} {by_position}")), "{by_position}");
+  }
+}
+
+#[test]
+fn first_is_still_an_id() {
+  let string = "box.a box.first 1cm right line from first\nbox";
+  assert_eq!(points_of("box.a box.b 1cm right line from b\nbox"), points_of(string));
+}
+
+#[test]
 fn location_keeps_edge_of_last_shape() {
   for (location, equal) in [
     ("10 right last box.ne", "10 right from a.ne"),

@@ -17,6 +17,23 @@ mod tests {
   }
 
   #[test]
+  fn nth_shape() {
+    let string = r#"
+      box "1st box"
+      circle "circle" 2cm right
+      box "2nd box" 2cm right
+      oval "oval" 1cm down first box
+      box "3rd box" 1cm down 2nd box
+      arrow from first box.e to first circle.w
+      arrow from 1st circle.e to 2nd box.w
+      move to first oval.e
+      path to 1st circle.s to 3rd box.w
+      dot at 2nd box.ne color blue rad 4pt
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn hello_world() {
     let string = r#"
       box "Hello" "World"
