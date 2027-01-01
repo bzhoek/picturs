@@ -130,7 +130,7 @@ fn number_without_unit_before_keyword() {
 
 #[test]
 fn text_grows_height_from_center() {
-  for shape in ["box", "cylinder", "ellipse", "oval"] {
+  for shape in ["box", "ellipse", "oval"] {
     let rect = rect_of(&format!("{shape}.a wd 40\"aaa bbb ccc ddd\""), "a");
     assert_eq!((40., 80.), (rect.width(), rect.height()), "{shape}");
     assert_eq!(0.5, rect.center_y(), "{shape}");
@@ -148,11 +148,27 @@ fn line_breaks_grow_height() {
     (r#""a" "" "c" "" "e""#, 100.),
     (r#""a" "b" "aaa bbb ccc ddd" wd 40"#, 120.),
   ] {
-    for shape in ["box", "cylinder", "ellipse", "oval"] {
+    for shape in ["box", "ellipse", "oval"] {
       let string = format!("{shape}.a {text}");
       let rect = rect_of(&string, "a");
       assert_eq!((height, 0.5), (rect.height(), rect.center_y()), "{string}");
     }
+  }
+}
+
+#[test]
+fn cylinder_grows_around_curves() {
+  for (text, height) in [
+    (r#""a" "b""#, 72.),
+    (r#""a" "b" "c""#, 87.),
+    (r#""a" "b" "c" "d""#, 107.),
+    (r#""aaa bbb ccc ddd" wd 40"#, 107.),
+    (r#""a" "b" "c" rad 4"#, 72.),
+    (r#""a" "b" "c" ht 200"#, 200.),
+  ] {
+    let string = format!("cylinder.a {text}");
+    let rect = rect_of(&string, "a");
+    assert_eq!((height, 0.5), (rect.height(), rect.center_y()), "{string}");
   }
 }
 

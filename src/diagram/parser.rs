@@ -201,7 +201,7 @@ impl<'i> Diagram<'i> {
     attrs.copy_same(index.last_closed(&name));
 
     let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config)
-      .unwrap_or_else(|| Self::paragraph_sized(attrs.title.as_deref(), attrs.size(defaults), config));
+      .unwrap_or_else(|| Self::paragraph_sized(attrs.title.as_deref(), attrs.size(defaults), Self::curves_height(&shape, attrs.radius), config));
     if name == ShapeName::Circle {
       size.width = size.height;
     }
@@ -221,7 +221,7 @@ impl<'i> Diagram<'i> {
     let direction = config.continuation.direction;
     let (paragraph, size) = Self::paragraph_fitted(&mut attrs, &Shape::Rectangle, config).unwrap_or_else(|| {
       let rect = Self::adjust_rect(&Rect::from_size(attrs.size(&config.rectangle)), direction, -attrs.space);
-      Self::paragraph_sized(attrs.title.as_deref(), rect.size(), config)
+      Self::paragraph_sized(attrs.title.as_deref(), rect.size(), 0., config)
     });
     let mut inner = Rect::from_point_and_size(*cursor, size);
     inner.bottom += attrs.padding; // for text
@@ -475,11 +475,20 @@ impl<'i> Diagram<'i> {
     Paragraph { text: title.into(), widths, height, size: Size::new(width, height) }
   }
 
-  fn paragraph_sized(title: Option<&str>, size: Size, config: &Config) -> (Option<Paragraph>, Size) {
+  /// `reserved` is the part of the height that text cannot use
+  fn paragraph_sized(title: Option<&str>, size: Size, reserved: f32, config: &Config) -> (Option<Paragraph>, Size) {
     let Some(title) = title else { return (None, size) };
     let height = Self::wrapped_height(title, size.width, config);
-    let size = Size::new(size.width, size.height.max(height));
+    let size = Size::new(size.width, size.height.max(height + reserved));
     (Some(Paragraph { text: title.into(), widths: vec![], height, size }), size)
+  }
+
+  /// The text of a cylinder is below the ellipse at the top, and a bit below the center
+  fn curves_height(shape: &Shape, radius: f32) -> f32 {
+    match shape {
+      Shape::Cylinder => (radius * 2.5).ceil(),
+      _ => 0.
+    }
   }
 
   fn wrapped_height(title: &str, width: f32, config: &Config) -> f32 {
@@ -506,8 +515,7 @@ impl<'i> Diagram<'i> {
       // Pikchr treats it like a box, and then the outline runs through the first and last letter
       Shape::Ellipse => ((width * SQRT_2).ceil(), (height * SQRT_2).ceil()),
       Shape::Oval => (width.max(height), height),
-      // The text is below the ellipse at the top, and a bit below the center
-      Shape::Cylinder => (width, height + (attrs.radius * 2.5).ceil()),
+      Shape::Cylinder => (width, height + Self::curves_height(shape, attrs.radius)),
       // The text stays in the center, so the fold takes space at both sides
       Shape::File => (width, height + (attrs.radius * 2.).ceil()),
       _ => (width, height)

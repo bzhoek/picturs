@@ -72,6 +72,18 @@ mod tests {
   }
 
   #[test]
+  fn cylinder_lines() {
+    let string = r#"
+      cylinder "One" "two"
+      arrow
+      cylinder "One" "two" "three"
+      arrow
+      cylinder "One" "two" "three" "four and a half"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn box_box() {
     let string = r#"
       continue down-left
