@@ -1,7 +1,7 @@
 use crate::diagram::arc::Turn;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::parser::Rule;
-use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, LineConfig, Movement, ObjectEdge, Radius, ShapeConfig};
+use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, LineConfig, Movement, ObjectEdge, Radius, ShapeConfig, StyledText};
 use crate::skia::Effect;
 use pest::iterators::Pair;
 use skia_safe::{Color, Point, Size};
@@ -18,7 +18,7 @@ pub struct ClosedAttributes<'a> {
   pub(crate) padding: f32,
   pub(crate) radius: Radius,
   pub(crate) space: f32,
-  pub(crate) title: Option<String>,
+  pub(crate) title: Vec<StyledText>,
   pub(crate) location: Option<EdgeMovement>,
   pub(crate) endings: Option<Endings>,
   pub(crate) stroke: Color,
@@ -52,10 +52,10 @@ impl<'a> ClosedAttributes<'a> {
   }
 
   fn read(&mut self, pair: &Pair<'a, Rule>, config: &Config, shape: &ShapeConfig) {
-    let mut strings = vec![];
+    self.title = Conversion::texts_from(pair);
     pair.clone().into_inner().for_each(|pair| {
       match pair.as_rule() {
-        Rule::string => strings.push(Conversion::string_from(pair)),
+        Rule::string | Rule::text_style => {}
         Rule::same => self.same = true,
         Rule::fit => self.fit = true,
         Rule::height => self.height = Conversion::length_from_(pair, &config.unit, shape.height).pixels().into(),
@@ -74,9 +74,6 @@ impl<'a> ClosedAttributes<'a> {
         _ => panic!("Unexpected {:?}", pair)
       }
     });
-    if !strings.is_empty() {
-      self.title = Some(strings.join("\n"));
-    }
   }
 
   pub(crate) fn size(&self, shape: &ShapeConfig) -> Size {

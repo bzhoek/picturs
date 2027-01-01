@@ -530,6 +530,31 @@ fn fitted_text_does_not_wrap() {
 }
 
 #[test]
+fn styled_text_does_not_wrap_when_fitted() {
+  for (styles, line_height) in [
+    ("bold", 20.), ("italic", 20.), ("bold italic", 20.), ("mono", 20.), ("mono bold", 20.),
+    ("big", 25.), ("big big", 32.), ("small", 16.), ("small small", 13.), ("big big bold", 32.),
+  ] {
+    let mut canvas = Canvas::new((1, 1), None);
+    let title = "AVATAR To. fi Wavy LT lorem ipsum dolor sit amet";
+    let mut style = crate::fonts::Style::default();
+    styles.split(' ').for_each(|name| style.add(name));
+
+    let rect = rect_of(&format!("box.a \"{title}\" {styles} fit"), "a");
+    let paragraph = canvas.with_style(&style, |canvas| canvas.paragraph(title, rect.width() - 2. * TEXT_PADDING, TextAlign::Center));
+    assert_eq!(1, paragraph.line_number(), "{styles}");
+    assert_eq!((line_height + 10., line_height), (rect.height(), paragraph.height().round()), "{styles}");
+  }
+}
+
+#[test]
+fn every_string_has_its_own_style() {
+  assert_eq!(20. + 32. + 13. + 10., rect_of("box.a \"a\" bold \"b\" big big \"c\" small small fit", "a").height());
+  assert_eq!(rect_of("box.a \"a\" \"b\" fit", "a"), rect_of("box.a \"a\\nb\" fit", "a"));
+  assert_eq!(20., Canvas::new((1, 1), None).paragraph("", 100., TextAlign::Center).height());
+}
+
+#[test]
 fn same_repeats_size() {
   for shape in ["box", "cylinder", "diamond", "ellipse", "file", "oval"] {
     let string = format!("{shape} wd 100 ht 60 {shape}.b same");

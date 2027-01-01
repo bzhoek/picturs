@@ -205,6 +205,30 @@ mod tests {
   }
 
   #[test]
+  fn text_styles() {
+    let string = r#"
+      box "bold" bold "italic" italic "both" bold italic "mono" mono
+      arrow ln 3cm "big" big "small" small italic
+      box fit "small small" small small "small" small "normal" "big" big "big big" big big
+      arrow ln 3cm "above" bold above "below" below mono
+      diamond "Yes or no?" big bold
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
+  fn text_styles_in_groups() {
+    let string = r#"
+      group "Title" bold "with a longer subtitle that wraps" small italic color black pd 8 {
+        circle "C" big big bold
+        text "plain text" italic wd 2cm
+        text "fitted" big bold fit
+      }
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn group_background() {
     let string = r#"
       set group pd 12 rad 8

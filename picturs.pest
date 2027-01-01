@@ -37,7 +37,7 @@ oval = { "oval" ~ identified? ~ closed_attributes }
 diamond = { "diamond" ~ identified? ~ closed_attributes }
 
 closed_attributes = { closed_attribute* }
-closed_attribute = _{ string | stroke | fill | width | height | padding | radius | space | location | endings | text_color | flow_cmd | same | thickness | effect | fit }
+closed_attribute = _{ styled_string | stroke | fill | width | height | padding | radius | space | location | endings | text_color | flow_cmd | same | thickness | effect | fit }
 stroke = { ("stroke" | "color") ~ color }
 fill = { "fill" ~ color }
 // the first match wins, so a name must come before its own prefix
@@ -80,14 +80,14 @@ endings = ${ left_end? ~ "-" ~ right_end? }
 left_end = { "<" | "*" }
 right_end = { ">" | "*" }
 
-caption = { string ~ alignment? ~ opaque? }
+caption = { styled_string ~ (alignment ~ text_style*)? ~ (opaque ~ text_style*)? }
 alignment = { "left" | "right" | "above" | "center" | "below" | "nw" | "ne" | "sw" | "se" | "ljust" | "top" | "bottom" }
 opaque = { "opaque" }
 
 // text
 text = { "text" ~ identified? ~ text_attributes }
 text_attributes = { text_attribute* }
-text_attribute = _{ string | stroke | fill | width | location | fit }
+text_attribute = _{ styled_string | stroke | fill | width | location | fit }
 fit = { "fit" }
 
 // common
@@ -140,6 +140,9 @@ hours = ${ ASCII_DIGIT{1,2} ~ ":" ~ ASCII_DIGIT{0,2} }
 degrees = { ASCII_DIGIT{1,3} }
 
 title = { string? }
+
+styled_string = _{ string ~ text_style* }
+text_style = @{ ("bold" | "italic" | "monospace" | "mono" | "big" | "small") ~ !ASCII_ALPHANUMERIC }
 
 string = ${ "\"" ~ inner ~ "\"" }
 inner = @{ char* }

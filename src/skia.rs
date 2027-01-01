@@ -211,10 +211,19 @@ impl Canvas {
     paint
   }
 
+  pub fn with_style<T>(&mut self, style: &fonts::Style, draw: impl FnOnce(&mut Self) -> T) -> T {
+    let styled = style.apply(&self.font);
+    let font = std::mem::replace(&mut self.font, styled);
+    let result = draw(self);
+    self.font = font;
+    result
+  }
+
   pub fn paragraph(&self, text: &str, width: f32, align: TextAlign) -> Paragraph {
     let mut textstyle = TextStyle::new();
     textstyle.set_font_size(self.font.size());
     textstyle.set_font_families(&[self.font.typeface().family_name()]);
+    textstyle.set_font_style(self.font.typeface().font_style());
     textstyle.set_foreground_paint(&self.text_paint());
 
     // Without a forced strut, lines with characters from another font get a different height

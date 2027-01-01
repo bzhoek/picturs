@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use log::{debug, warn};
+use log::warn;
 use pest::iterators::{Pair, Pairs};
 use pest::Parser;
 use skia_safe::{Color, Font, Size};
@@ -8,8 +8,8 @@ use skia_safe::{Color, Font, Size};
 use crate::diagram::index::ShapeName;
 use crate::diagram::parser::{DiagramParser, Rule};
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, Config, Displacement, Edge, EdgeDirection, Ending, Endings, Continuation, Length, Movement, ObjectEdge, Thickness, Unit, THICKNESS};
-use crate::fonts;
+use crate::diagram::types::{Caption, Config, Displacement, Edge, EdgeDirection, Ending, Endings, Continuation, Length, Movement, ObjectEdge, StyledText, Thickness, Unit, THICKNESS};
+use crate::fonts::{self, Style};
 use crate::skia::Effect;
 
 #[cfg(test)]
@@ -121,22 +121,15 @@ impl Conversion {
       .map(Self::string_from)
   }
 
-  pub(crate) fn strings_for(pair: &Pair<Rule>) -> Option<String> {
-    let mut strings = vec![];
-
-    let pairs = pair.clone().into_inner();
-    pairs.for_each(|pair| match pair.as_rule() {
-      Rule::string => {
-        strings.push(Self::string_from(pair));
-      }
-      _ => debug!("Ignore rule {:?}", pair.as_rule())
+  /// A style belongs to the string before it
+  pub(crate) fn texts_from(attributes: &Pair<Rule>) -> Vec<StyledText> {
+    let mut texts: Vec<StyledText> = vec![];
+    attributes.clone().into_inner().for_each(|pair| match pair.as_rule() {
+      Rule::string => texts.push(StyledText { text: Self::string_from(pair), style: Style::default() }),
+      Rule::text_style => texts.last_mut().expect("string before style").style.add(pair.as_str()),
+      _ => {}
     });
-
-    if strings.is_empty() {
-      None
-    } else {
-      Some(strings.join("\n"))
-    }
+    texts
   }
 
   pub(crate) fn string_from(pair: Pair<Rule>) -> String {
@@ -169,15 +162,13 @@ impl Conversion {
   }
 
   pub(crate) fn caption_from(pair: Pair<Rule>, config: &Config) -> Caption {
-    let mut text: Option<String> = None;
+    let StyledText { text, style } = Self::texts_from(&pair).remove(0);
     let mut alignment: Option<(Edge, Edge)> = None;
     let mut opaque = false;
 
     let pairs = pair.into_inner();
     pairs.for_each(|pair| match pair.as_rule() {
-      Rule::string => {
-        text = Self::string_from(pair).into();
-      }
+      Rule::string | Rule::text_style => {}
       Rule::alignment => {
         let string = pair.as_str();
         alignment = match string {
@@ -193,10 +184,10 @@ impl Conversion {
     });
 
     let (rect_edge, caption_edge) = alignment.unwrap_or((Edge::center(), Edge::below()));
-    let text = text.unwrap();
-    let bounds = config.measure_string(&text);
-    let line_height = fonts::line_height(&config.font);
-    Caption { text, rect_edge, caption_edge, bounds, line_height, opaque }
+    let font = style.apply(&config.font);
+    let bounds = Config::measure_in(&text, &font);
+    let line_height = fonts::line_height(&font);
+    Caption { text, style, rect_edge, caption_edge, bounds, line_height, opaque }
   }
 
   /// Without alignment the first caption goes above the center and the others below it, unless another is above already
