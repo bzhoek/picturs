@@ -640,6 +640,30 @@ fn next_shape_starts_at_end_of_arc() {
 }
 
 #[test]
+fn movements_of_a_line_add_up() {
+  for shape in ["line", "arrow", "sline"] {
+    for (attributes, points) in [
+      ("10 right 20 down", vec![(0.5, 0.5), (10.5, 20.5)]),
+      ("10 right 20 down 5 left", vec![(0.5, 0.5), (5.5, 20.5)]),
+      ("10 right", vec![(0.5, 0.5), (10.5, 0.5)]),
+      ("10 right 20 down \"a\" color red", vec![(0.5, 0.5), (10.5, 20.5)]),
+    ] {
+      assert_eq!(points, points_of(&format!("{shape} {attributes}")), "{shape} {attributes}");
+    }
+    let string = format!("box.a {shape} from a.s 10 right 20 down");
+    assert_eq!(vec![(54.5, 36.5), (64.5, 56.5)], points_of(&string), "{string}");
+
+    let string = format!("box.a {shape} 10 right 20 down {shape} from a.s same");
+    let expected = [(54.5, 36.5), (64.5, 56.5)].map(Point::from).to_vec();
+    assert_eq!(&expected, find_points(&create_diagram(&string).nodes)[1], "{string}");
+  }
+  assert_eq!(ltrb(10.5, -15.5, 118.5, 56.5), rect_of("arrow 10 right 20 down box.a", "a"));
+  assert_eq!(ltrb(-43.5, 20.5, 64.5, 92.5), rect_of("down line 10 right 20 down \"caption\" box.a", "a"));
+  assert_eq!(vec![(54.5, 36.5), (64.5, 56.5), (54.5, -35.5)], points_of("box.a line from a.s 10 right 20 down to a.n"));
+  assert_eq!(vec![(0.5, 0.5), (0.5, 20.5), (10.5, 20.5)], points_of("path 20 down 10 right"));
+}
+
+#[test]
 fn captions_are_placed_together() {
   // Lines of text are 20 px apart, and the line goes from (0.5, 0.5) to the right
   let tops = |string: &str| {

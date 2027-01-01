@@ -4,7 +4,6 @@ use pest::Parser;
 use pest_derive::Parser;
 use skia_safe::{Color, ISize, Point, Rect, Size};
 use std::f32::consts::SQRT_2;
-use std::ops::Add;
 use std::path::Path;
 
 use crate::diagram::arc::Arc;
@@ -15,7 +14,7 @@ use crate::diagram::conversion::Conversion;
 use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::rules::Rules;
-use crate::diagram::types::{Caption, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, ARC_RADIUS, BLOCK_PADDING, HEIGHT, THICKNESS};
+use crate::diagram::types::{Caption, Config, Continuation, Displacement, EdgeDirection, Ending, Endings, Node, Paragraph, Shape, ShapeConfig, Unit, ARC_RADIUS, BLOCK_PADDING, HEIGHT, THICKNESS};
 use crate::fonts;
 use crate::skia::Canvas;
 
@@ -72,6 +71,9 @@ impl<'i> Diagram<'i> {
       if let Some((rect, node)) = result {
         match node {
           Node::Open(_, _, Shape::Arc(ref arc, ..)) => cursor = arc.end,
+          // The middle of the side is not where a diagonal line ends
+          Node::Open(ref attrs, _, Shape::Line(ref points, ..) | Shape::Arrow(ref points, ..) | Shape::Sline(ref points, ..))
+          if attrs.movements.len() > 1 => cursor = points[points.len() - 1],
           Node::Open(_, rect, _) => cursor = config.continuation.end.edge_point(&rect),
           _ => cursor = config.continuation.end.edge_point(&rect)
         }
@@ -322,8 +324,9 @@ impl<'i> Diagram<'i> {
     let mut attrs = OpenAttributes::from(pair, config);
     attrs.copy_same(index.last_open(&name));
 
-    let displacement = Self::movement_or_default(&attrs.movement, &attrs.target, &attrs.length, &config.continuation.end);
-    let points = index.points_from(cursor, &attrs.source, &displacement, &attrs.target, attrs.route);
+    let movement = attrs.total_movement()
+      .or_else(|| attrs.target.is_none().then(|| Self::default_movement(&config.continuation, attrs.length)));
+    let points = index.points_from(cursor, &attrs.source, movement, &attrs.target, attrs.route);
     let rect = Bounds::bounds_from_points(&points);
     index.add_open(name, &attrs, rect);
 
@@ -339,12 +342,8 @@ impl<'i> Diagram<'i> {
     used
   }
 
-  fn movement_or_default(movement: &Option<Displacement>, target: &Option<ObjectEdge>, length: &f32, edge: &Edge) -> Option<Displacement> {
-    match movement {
-      Some(movement) => movement.clone().into(),
-      None if target.is_none() => Displacement::new(*length, Unit::Px, edge.clone()).into(),
-      _ => None
-    }
+  fn default_movement(flow: &Continuation, length: f32) -> Point {
+    Displacement::new(length, Unit::Px, flow.end.clone()).offset()
   }
 
   fn sline_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
@@ -353,7 +352,7 @@ impl<'i> Diagram<'i> {
 
     let start = index.point_index(attrs.source.as_ref(), &[]).unwrap_or(*cursor);
     let end = index.point_index(attrs.target.as_ref(), &[])
-      .unwrap_or(Self::displace_from_start(start, &attrs.movement, &config.continuation, attrs.length));
+      .unwrap_or_else(|| start + attrs.total_movement().unwrap_or_else(|| Self::default_movement(&config.continuation, attrs.length)));
 
     let mut rect = Rect::from_point_and_size(start, (0, 0));
     Bounds::bounds_from_point(&mut rect, &end);
@@ -511,13 +510,6 @@ impl<'i> Diagram<'i> {
       };
       (shape.width, shape.height) = (diameter, diameter);
     }
-  }
-
-  fn displace_from_start(start: Point, movement: &Option<Displacement>, flow: &Continuation, default: f32) -> Point {
-    movement.as_ref().map(|movement| start.add(movement.offset())).unwrap_or_else(|| {
-      let movement = Displacement::new(default, Unit::Px, flow.end.clone());
-      start.add(movement.offset())
-    })
   }
 
   fn paragraph_from(title: &str, width: f32, config: &Config) -> Paragraph {

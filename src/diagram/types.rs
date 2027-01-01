@@ -652,9 +652,6 @@ pub enum Movement {
   Relative {
     displacement: Displacement,
   },
-  ObjectStart {
-    object: ObjectEdge,
-  },
   ObjectEnd {
     object: ObjectEdge,
   },

@@ -4,7 +4,7 @@ use crate::diagram::parser::Rule;
 use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, Movement, ObjectEdge, Radius, ShapeConfig, THICKNESS};
 use crate::skia::Effect;
 use pest::iterators::Pair;
-use skia_safe::{Color, Size};
+use skia_safe::{Color, Point, Size};
 
 pub(crate) type EdgeMovement = (Edge, Vec<Displacement>, ObjectEdge);
 
@@ -102,8 +102,6 @@ pub struct OpenAttributes<'a> {
   pub(crate) endings: Endings,
   pub(crate) source: Option<ObjectEdge>,
   pub(crate) target: Option<ObjectEdge>,
-  /// The first relative movement, only paths and arcs use all `movements`
-  pub(crate) movement: Option<Displacement>,
   pub(crate) movements: Vec<Movement>,
   pub(crate) stroke: Option<Color>,
   pub(crate) thickness: f32,
@@ -146,15 +144,19 @@ impl<'a> OpenAttributes<'a> {
         Rule::thickness => self.thickness = Conversion::thickness_from(pair),
         Rule::effect => self.effect = Conversion::effect_from(pair),
         Rule::rel_movement | Rule::abs_movement => {
-          let movement = Conversion::movement_from(pair, &config.unit);
-          if let (None, Movement::Relative { displacement }) = (&self.movement, &movement) {
-            self.movement = Some(displacement.clone());
-          }
-          self.movements.push(movement)
+          self.movements.push(Conversion::movement_from(pair, &config.unit))
         }
         _ => panic!("Unexpected {:?}", pair)
       }
     });
+  }
+
+  /// Lines and arrows are straight, so their relative movements add up to one
+  pub(crate) fn total_movement(&self) -> Option<Point> {
+    self.movements.iter().filter_map(|movement| match movement {
+      Movement::Relative { displacement } => Some(displacement.offset()),
+      _ => None
+    }).reduce(|total, offset| total + offset)
   }
 
   pub(crate) fn copy_same(&mut self, last: Option<&OpenAttributes>) {
@@ -164,9 +166,6 @@ impl<'a> OpenAttributes<'a> {
     self.turn = self.turn.or(last.turn);
     if self.movements.is_empty() {
       self.movements.clone_from(&last.movements);
-    }
-    if self.movement.is_none() {
-      self.movement.clone_from(&last.movement);
     }
     for (caption, last) in self.captions.iter_mut().zip(&last.captions) {
       caption.rect_edge = last.rect_edge.clone();

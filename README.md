@@ -58,6 +58,13 @@ box.b "B" 1in right
 path from a.s 1cm down to b.s
 ```
 
+A `line` or `arrow` is straight, so several movements add up to one. A `path` turns a corner at every movement:
+
+```pic
+arrow 1in right 1cm down
+path 1in right 1cm down
+```
+
 `->`, `<-` and `<->` draw arrowheads and `*-*` dots at the ends of a `path`, `line` or `arc`.
 
 Connections and paths can be `dashed` or `dotted`, like the outline of closed shapes:

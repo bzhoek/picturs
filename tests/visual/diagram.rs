@@ -205,6 +205,18 @@ mod tests {
   }
 
   #[test]
+  fn diagonal_lines() {
+    let string = r#"
+      box.a "A"
+      arrow 1in right 1cm down "arrow" above
+      box.b "B"
+      line from a.s 1in right 1in down <->
+      path from b.s 1cm down 1in right ->
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn dashed_and_dotted() {
     let string = r#"
       box.a "A"

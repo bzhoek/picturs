@@ -416,7 +416,7 @@ fn straight_edges_are_sharp() {
   for thickness in ["thin", "", "thick", "thicker", "thickest"] {
     for string in [
       "box", "box wd 1.23cm ht 4.56mm", "box 1.23cm right box 7.8mm down", "group color black pd 3.3 { box color black }",
-      "box -- 1.23cm right from a.e", "line", "down line", "line 1.23cm right 4.56mm down", "path 1.23cm right 4.56mm down",
+      "box -- 1.23cm right from a.e", "line", "down line", "line 1.23cm right", "line 4.56mm down", "path 1.23cm right 4.56mm down",
       "box dashed", "box dotted", "line dashed", "line dotted", "down line dashed", "path 1.23cm right 4.56mm down dashed",
     ] {
       let string = string.replacen("box", &format!("box {thickness}"), 1)
