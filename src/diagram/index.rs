@@ -5,6 +5,10 @@ use skia_safe::{Point, Rect, Size};
 
 use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge, Radius};
+use crate::skia::file_fold;
+
+// Enough to find an outline within a hundredth of a pixel, on a line of 10,000 pixels
+const HALVINGS: usize = 20;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ShapeName {
@@ -83,6 +87,51 @@ pub(crate) struct IndexedShape {
 impl IndexedShape {
   fn outline_edge(&self, edge: &Edge) -> Edge {
     self.name.outline_edge(edge, self.rect.size(), self.radius)
+  }
+
+  fn contains(&self, point: &Point) -> bool {
+    let offset = *point - self.rect.center();
+    let (width, height) = (self.rect.width() / 2., self.rect.height() / 2.);
+    let (x, y) = (offset.x.abs(), offset.y.abs());
+    let in_rounded = |radius: Radius| {
+      let radius = radius.min(width).min(height);
+      (x - width + radius).max(0.).hypot((y - height + radius).max(0.)) <= radius
+    };
+    match self.name {
+      ShapeName::Box | ShapeName::Group => in_rounded(self.radius),
+      ShapeName::Oval => in_rounded(f32::INFINITY),
+      ShapeName::Circle | ShapeName::Ellipse => (x / width).hypot(y / height) <= 1.,
+      ShapeName::Diamond => x / width + y / height <= 1.,
+      ShapeName::Cylinder => {
+        let curve = self.radius.min(height);
+        x <= width && y <= height - curve + curve * (1. - (x / width).powi(2)).sqrt()
+      }
+      ShapeName::File => {
+        let fold = file_fold(self.rect.size(), self.radius);
+        in_rounded(0.) && (width - offset.x) + (height + offset.y) >= fold
+      }
+      ShapeName::Text => in_rounded(0.),
+      // These have no outline to stop at
+      ShapeName::Arc | ShapeName::Arrow | ShapeName::Dot | ShapeName::Line | ShapeName::Path => false
+    }
+  }
+
+  /// Shortens the end of a line that is inside this shape
+  fn chop_end(&self, points: &mut Vec<Point>) {
+    while points.len() > 2 && self.contains(&points[points.len() - 2]) {
+      points.pop();
+    }
+    let [.., before, last] = &mut points[..] else { return };
+    if self.contains(before) || !self.contains(last) {
+      return;
+    }
+    let (mut inside, mut outside) = (*last, *before);
+    for _ in 0..HALVINGS {
+      let middle = (inside + outside) * 0.5;
+      if self.contains(&middle) { inside = middle } else { outside = middle }
+    }
+    // Otherwise a point just before a whole pixel moves to the pixel before it
+    *last = Point::new((inside.x * 100.).round() / 100., (inside.y * 100.).round() / 100.);
   }
 }
 
@@ -193,6 +242,22 @@ impl<'a> Index<'a> {
       points.push(terminal);
     }
     points
+  }
+
+  /// Moves the ends from the center of a shape to its outline. An end at an explicit edge stays there.
+  pub(crate) fn chop(&self, points: &mut Vec<Point>, source: Option<&ObjectEdge>, target: Option<&ObjectEdge>) {
+    let centered = |object: Option<&ObjectEdge>| object
+      .filter(|object| object.edge.tuple() == (0., 0.))
+      .and_then(|object| self.find_id(&object.id));
+
+    if let Some(shape) = centered(source) {
+      points.reverse();
+      shape.chop_end(points);
+      points.reverse();
+    }
+    if let Some(shape) = centered(target) {
+      shape.chop_end(points);
+    }
   }
 
   fn straighten_point(last: Point, current: Point, vertical: bool) -> Option<Point> {

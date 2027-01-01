@@ -69,6 +69,16 @@ box.b "B" 1in right
 path from a.s 1cm down to b.s
 ```
 
+Without an edge, a connection runs to the center of a shape. `chop` stops it at the outline instead. This works for `line`, `sline`, `arrow` and `path`:
+
+```pic
+circle.a "A"
+diamond.b "B" 1in right 1in down from a.c
+arrow from a to b chop
+```
+
+![Connections that stop at the outline](tests/snapshots/diagram-chop.png)
+
 A `line` or `arrow` is straight, so several movements add up to one. A `path` turns a corner at every movement:
 
 ```pic

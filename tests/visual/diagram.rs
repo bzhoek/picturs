@@ -239,6 +239,27 @@ mod tests {
   }
 
   #[test]
+  fn chop() {
+    let string = r#"
+      circle.hub "hub"
+      box.a "box" rad 10 1in up 1in right from hub.c
+      cylinder.b "cylinder" 2in right from hub.c
+      diamond.c "diamond" 1in down 1.5in right from hub.c
+      file.d "file" 1in down 1in left from hub.c
+      oval.e "oval" 1in up 1in left from hub.c
+      ellipse.f "ellipse" 2in left from hub.c
+      arrow from hub to a chop
+      arrow from hub to b chop
+      arrow from hub to c chop
+      arrow from d to hub chop
+      arrow from hub to e chop
+      line from hub to f chop dashed
+      path from f 1in down to d chop ->
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn font_in_group() {
     let string = r#"
       group "Title" color black { set font 16pt box "B" }
