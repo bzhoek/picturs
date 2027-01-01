@@ -211,6 +211,16 @@ The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/
 | arrow     | 0.5" long                                      |
 | move      | 0.5" long                                      |
 
+`set` changes the defaults of a closed shape for the statements after it. It accepts `width`, `height`, `radius`, `padding`, `color`, `dashed` and `dotted`, and for a `box` also `space`. The size of a `circle` is its `height`. `set line` changes the length of lines and arrows:
+
+```pic
+set oval wd 2cm ht 1cm color blue
+set line ln 1cm
+oval "start"
+arrow
+oval "end"
+```
+
 An inch is 144 pixels, and text is 16 pixels high. That is the same as `set font 8pt`, because a point is 2 pixels. Lines of text are 20 pixels apart, and that distance grows with the size of the font.
 
 Text wraps inside a closed shape, and makes it higher when needed. `fit` makes the shape as large as its text instead. Together with a width, the text wraps and only the height fits:

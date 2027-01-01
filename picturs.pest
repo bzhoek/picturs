@@ -22,7 +22,7 @@ continue_direction = { "right-top" | "down-left" }
 unit_config = { "set unit" ~ unit }
 font_config = { "set font" ~ string? ~ size? }
 closed_config = { "set" ~ closed_shapes ~ (padding | width| height | radius | space | stroke | effect )* }
-closed_shapes = { "box" | "circle" | "group" }
+closed_shapes = { "box" | "circle" | "cylinder" | "diamond" | "ellipse" | "file" | "group" | "oval" }
 line_config = { "set line" ~ length }
 
 // closed shapes

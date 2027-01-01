@@ -465,7 +465,12 @@ impl<'i> Diagram<'i> {
     let shape = match name {
       "box" => &mut config.rectangle,
       "circle" => &mut config.circle,
+      "cylinder" => &mut config.cylinder,
+      "diamond" => &mut config.diamond,
+      "ellipse" => &mut config.ellipse,
+      "file" => &mut config.file,
       "group" => &mut config.group,
+      "oval" => &mut config.oval,
       &_ => panic!("Not implemented for {:?}", name)
     };
 
