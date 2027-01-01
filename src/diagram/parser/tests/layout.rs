@@ -686,6 +686,61 @@ fn open_shape_points() {
 }
 
 #[test]
+fn route_goes_around_connected_shapes() {
+  let boxes = "box.a box.b 100 right 36 up from a.e";
+  for (connection, points) in [
+    // Halfway between the boxes, and then over b
+    ("a.e to b.n", vec![(108.5, 0.5), (158.5, 0.5), (158.5, -95.5), (262.5, -95.5), (262.5, -71.5)]),
+    ("a.e 20 right to b.n", vec![(108.5, 0.5), (158.5, 0.5), (158.5, -95.5), (262.5, -95.5), (262.5, -71.5)]),
+    // Not along the sides of the boxes
+    ("a.n to b.n", vec![(54.5, -35.5), (54.5, -95.5), (262.5, -95.5), (262.5, -71.5)]),
+    ("b.w 50 left to a.e", vec![(208.5, -35.5), (158.5, -35.5), (158.5, 0.5), (108.5, 0.5)]),
+    ("a.e to a.n", vec![(108.5, 0.5), (132.5, 0.5), (132.5, -59.5), (54.5, -59.5), (54.5, -35.5)]),
+  ] {
+    let string = format!("{boxes} line route from {connection}");
+    assert_eq!(points, points_of(&string), "{string}");
+  }
+}
+
+#[test]
+fn route_never_crosses_connected_shapes() {
+  let edges = ["n", "e", "s", "w", "ne", "se", "sw", "nw", "1:", "4:", "10:"];
+  for shape in ["box", "circle", "diamond", "oval", "file", "cylinder"] {
+    for place in ["1in right", "1in left", "1in down", "1in up", "1in right 1in up", "2in left 2in down", "1in right 10 up", "10 right 1in down", "4in left 30 up"] {
+      let shapes = format!("{shape}.a {shape}.b .c {place} {place} from a.c");
+      let (a, b) = (rect_of(&shapes, "a"), rect_of(&shapes, "b"));
+      if Rect::intersects(&a, b) {
+        continue;
+      }
+      for (from, to) in edges.iter().flat_map(|from| edges.iter().map(move |to| (from, to))) {
+        let string = format!("{shapes} line route from a.{from} to b.{to}");
+        let points = points_of(&string);
+        for line in points.windows(2) {
+          assert!(line[0].0 == line[1].0 || line[0].1 == line[1].1, "{string} is slanted {points:?}");
+          // The corners around a round shape are free, its inner half never is
+          for rect in [a, b] {
+            let inner = rect.with_inset((rect.width() / 3.9, rect.height() / 3.9));
+            let crosses = line[0].0.min(line[1].0) < inner.right && line[0].0.max(line[1].0) > inner.left
+              && line[0].1.min(line[1].1) < inner.bottom && line[0].1.max(line[1].1) > inner.top;
+            assert!(!crosses, "{string} crosses {points:?}");
+          }
+        }
+      }
+    }
+  }
+}
+
+#[test]
+fn route_stays_when_it_has_to_cross() {
+  for (string, points) in [
+    ("box.a box.b 10 down 100 right from a.e line route from a.e to b", vec![(108.5, 0.5), (208.5, 0.5), (208.5, 46.5)]),
+    ("group.g pd 50 { box.a } line route from a.e to g.n", vec![(158.5, 0.5), (104.5, 0.5), (104.5, -85.5)]),
+  ] {
+    assert_eq!(points, points_of(string), "{string}");
+  }
+}
+
+#[test]
 fn to_is_end_of_connection() {
   let boxes = "box.a box.b 10 down 100 right from a.e";
   for connection in ["line", "arrow", "sline"] {

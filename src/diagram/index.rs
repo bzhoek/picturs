@@ -4,6 +4,7 @@ use log::error;
 use skia_safe::{Point, Rect, Size};
 
 use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
+use crate::diagram::route::{self, Heading, Terminal};
 use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge, Radius};
 use crate::skia::file_fold;
 
@@ -116,6 +117,23 @@ impl IndexedShape {
       // These have no outline to stop at
       ShapeName::Arc | ShapeName::Arrow | ShapeName::Dot | ShapeName::Line | ShapeName::Path => false
     }
+  }
+
+  fn obstacle(&self) -> Option<Rect> {
+    self.contains(&self.rect.center()).then_some(self.rect)
+  }
+
+  /// A line that only touches the outline doesn't cross
+  fn is_crossed_by(&self, points: &[Point]) -> bool {
+    let center = self.rect.center();
+    points.windows(2).any(|line| {
+      let offset = line[1] - line[0];
+      let steps = offset.length().ceil().max(1.) as usize;
+      (0..=steps).any(|step| {
+        let point = line[0] + offset * (step as f32 / steps as f32);
+        self.contains(&(center + (point - center) * 1.02))
+      })
+    })
   }
 
   /// Shortens the end of a line that is inside this shape
@@ -249,11 +267,37 @@ impl<'a> Index<'a> {
     if let Some(object) = target {
       let terminal = point_of(object);
       if route {
-        points.extend(Self::straighten_point(last, terminal, object.edge.vertical()));
+        // An arrowhead has no direction after a corner at the same point
+        points.extend(Self::straighten_point(last, terminal, object.edge.vertical()).filter(|corner| *corner != terminal));
       }
       points.push(terminal);
+      if route {
+        return self.route_around(&points, source.as_ref(), movement, object).unwrap_or(points);
+      }
     }
     points
+  }
+
+  /// Another route when this one crosses a connected shape or runs along its side, unless it has to, like to a center
+  fn route_around(&self, points: &[Point], source: Option<&ObjectEdge>, movement: Option<Point>, target: &ObjectEdge) -> Option<Vec<Point>> {
+    let source_shape = source.and_then(|source| self.find_id(&source.id));
+    let target_shape = self.find_id(&target.id)?;
+    let along_source = movement.is_none() && source.is_some_and(|source| source.edge.is_followed_by(points[1] - points[0]));
+    let along_target = target.edge.is_followed_by(points[points.len() - 1] - points[points.len() - 2]);
+    let crossed = source_shape.into_iter().chain([target_shape]).any(|shape| shape.is_crossed_by(points));
+    if !(along_source || along_target || crossed) {
+      return None;
+    }
+
+    let leaving = match source {
+      Some(source) => Some(source.edge.heading()?),
+      None => None
+    };
+    let (start, leaving) = movement.map_or((points[0], leaving), |movement| (points[1], Heading::of(movement)));
+    let source = Terminal { point: start, heading: leaving, shape: source_shape.and_then(IndexedShape::obstacle), clear: movement.is_some() };
+    let target = Terminal { point: *points.last()?, heading: Some(target.edge.heading()?), shape: target_shape.obstacle(), clear: false };
+    let route = route::around(&source, &target)?;
+    Some(route::without_straight_points([points[0]].into_iter().chain(route).collect()))
   }
 
   /// Moves the ends from the center of a shape to its outline. An end at an explicit edge stays there.

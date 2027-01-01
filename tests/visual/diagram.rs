@@ -20,6 +20,21 @@ mod tests {
   }
 
   #[test]
+  fn route_around_shapes() {
+    let string = r#"
+      box.a "A"
+      box.b "B" 1in right .25in up from a.ne
+      circle.c "C" 1in right from b.e
+      diamond.d "D" 1in right 1in down from c.s
+      arrow route from a.e to b.n
+      arrow route from b.s to c.s color blue
+      arrow route from c.e to d.e color red
+      arrow route from d.w to a.w color green
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn effort_to_impact() {
     let string = r#"
       continue down-left

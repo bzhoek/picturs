@@ -79,6 +79,16 @@ arrow from a to b chop
 
 ![Connections that stop at the outline](tests/snapshots/diagram-chop.png)
 
+`route` gives a `line` or `arrow` square corners. It goes around the two shapes it connects when it would cross them or run along their sides, but not around other shapes:
+
+```pic
+box.a "A"
+box.b "B" 1in right .25in up from a.ne
+arrow route from a.e to b.n
+```
+
+![Routes around the connected shapes](tests/snapshots/diagram-route_around_shapes.png)
+
 `close` connects the end of a `path` to its start. Only then it can have a `fill`:
 
 ```pic
