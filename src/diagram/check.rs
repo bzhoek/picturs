@@ -23,7 +23,7 @@ fn check_inner(pair: &Pair<Rule>, index: &Index) -> Result<(), ParseError> {
     Rule::stroke | Rule::fill | Rule::text_color => check_color(&inner),
     Rule::fraction => check_fraction(&inner),
     Rule::object_edge => {
-      // Only a location can refer to the last shape of a type
+      // Only a location can leave out the position before the type, as in `from box`
       let by_type = matches!(pair.as_rule(), Rule::last_object | Rule::from_object | Rule::nth_object);
       check_object(&inner, index, by_type)
     }

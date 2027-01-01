@@ -97,7 +97,7 @@ fn find_closed<'a>(nodes: &'a [Node], name: &str) -> Option<&'a Rect> {
 
 fn find_points<'a>(nodes: &'a [Node]) -> Vec<&'a Vec<Point>> {
   nodes.iter().flat_map(|node| match node {
-    Node::Open(_, _, Shape::Line(points, ..) | Shape::Arrow(points, ..) | Shape::Sline(points, ..)) => vec![points],
+    Node::Open(_, _, Shape::Line(points, ..) | Shape::Arrow(points, ..) | Shape::Sline(points, ..) | Shape::Path(points, ..)) => vec![points],
     Node::Group(_, _, children) => find_points(children),
     _ => vec![]
   }).collect()
@@ -309,6 +309,10 @@ fn errors_have_line_and_column() {
     ("box circle 1cm right from 2nd box.e", (1, 27), "no earlier shape '2nd box'"),
     ("box circle 1cm right first oval", (1, 22), "no earlier shape 'first oval'"),
     ("box line from 0th box", (1, 15), "no earlier shape '0th box'"),
+    ("box line from last circle.e", (1, 15), "no earlier shape 'last circle'"),
+    ("box dot at 2nd last box", (1, 12), "no earlier shape '2nd last box'"),
+    ("box circle 1cm right last 2nd box", (1, 27), "expected"),
+    ("box path from nope.e 1cm right", (1, 15), "no earlier shape 'nope'"),
     ("box path to 99999999999999999999th box", (1, 13), "no earlier shape '99999999999999999999th box'"),
     ("line from nope.e", (1, 11), "no earlier shape 'nope'"),
     ("arrow end nope.e", (1, 11), "no earlier shape 'nope'"),
@@ -320,6 +324,7 @@ fn errors_have_line_and_column() {
     ("line from later.e box.later", (1, 11), "no earlier shape 'later'"),
     ("group {\n group {\n line from nope.e } }", (3, 12), "no earlier shape 'nope'"),
     ("box.a line from 1/0 a.e", (1, 19), "cannot divide by zero"),
+    ("box.a path to 1/0 a.e", (1, 17), "cannot divide by zero"),
     ("box\ntext", (2, 1), "text needs a string"),
   ] {
     let mut diagram = Diagram::inset((100, 100), (0., 0.));

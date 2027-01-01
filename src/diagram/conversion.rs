@@ -216,11 +216,7 @@ impl Conversion {
   }
 
   pub(crate) fn abs_movement_from(pair: Pair<Rule>) -> Movement {
-    let object = pair.into_inner()
-      .find(|pair| pair.as_rule() == Rule::object_edge)
-      .map(Self::object_edge_from_degrees)
-      .unwrap();
-    Movement::ObjectEnd { object }
+    Movement::ObjectEnd { object: Self::fraction_edge_from(pair) }
   }
 
   pub(crate) fn length_in(pair: &Pair<Rule>, rule: Rule, unit: &Unit) -> Option<Length> {
