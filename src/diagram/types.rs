@@ -203,7 +203,10 @@ impl Config {
       group: ShapeConfig::stroke(Color::TRANSPARENT),
       continuation: flow,
       dot: DOT_RADIUS,
-      circle: ShapeConfig::default(),
+      circle: ShapeConfig {
+        width: HEIGHT.pixels(),
+        ..Default::default()
+      },
       cylinder: ShapeConfig {
         radius: CYLINDER_RADIUS.pixels(),
         ..Default::default()

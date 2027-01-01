@@ -211,7 +211,7 @@ The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/
 | arrow     | 0.5" long                                      |
 | move      | 0.5" long                                      |
 
-`set` changes the defaults of a closed shape for the statements after it. It accepts `width`, `height`, `radius`, `padding`, `color`, `dashed` and `dotted`, and for a `box` also `space`. The size of a `circle` is its `height`. `set line` changes the length of lines and arrows:
+`set` changes the defaults of a closed shape for the statements after it. It accepts `width`, `height`, `radius`, `padding`, `color`, `dashed` and `dotted`, and for a `box` also `space`. A `circle` takes its size from `height`, otherwise `width`, otherwise `radius`. `set line` changes the length of lines and arrows:
 
 ```pic
 set oval wd 2cm ht 1cm color blue
