@@ -20,5 +20,6 @@ mod doc {
   mod align;
   mod colors;
   mod edges;
+  mod examples;
   mod spacing;
 }

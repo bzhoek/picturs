@@ -99,6 +99,21 @@ fn location_from_corner() {
 }
 
 #[test]
+fn location_from_type_of_shape() {
+  for shape in CLOSED.iter().chain(&["diamond", "text", "group"]) {
+    let attributes = match *shape {
+      "text" => "\"a\"",
+      "group" => "{ box }",
+      _ => "",
+    };
+    for (by_type, by_id) in [("10 right last {}", "10 right from a.e"), ("10 down from {}.s", "10 down from a.s")] {
+      let string = |location: &str| format!("{shape}.a {attributes} move 50 right oval.b {}", location.replace("{}", shape));
+      assert_eq!(rect_of(&string(by_id), "b"), rect_of(&string(by_type), "b"), "{}", string(by_type));
+    }
+  }
+}
+
+#[test]
 fn location_keeps_edge_of_last_shape() {
   for (location, equal) in [
     ("10 right last box.ne", "10 right from a.ne"),
