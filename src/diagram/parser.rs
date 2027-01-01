@@ -98,7 +98,7 @@ impl<'i> Diagram<'i> {
       Rule::grid => Some((Rect::new_empty(), Node::Grid)),
       Rule::canvas => Self::canvas_from(&pair, config),
       Rule::group => Some(Self::group_from(&pair, config, index, cursor)?),
-      Rule::rectangle => Some(Self::box_from(&pair, config, index, cursor)),
+      Rule::rectangle => closed(ShapeName::Box, Shape::Rectangle, &config.rectangle),
       Rule::arc => Some(Self::arc_from(&pair, config, index, cursor)),
       Rule::arrow => Some(Self::arrow_from(&pair, config, index, cursor)),
       Rule::line => Some(Self::line_from(&pair, config, index, cursor)),
@@ -188,7 +188,9 @@ impl<'i> Diagram<'i> {
     let used = Self::group_rect(&bounds, &attrs.title, attrs.padding, config);
 
     index.add_closed(ShapeName::Group, &attrs, used);
-    Ok((used, Node::Group(attrs, used, nodes)))
+    // The content determines the size, so a group cannot shrink
+    let bounds = Self::adjust_rect(&used, config.continuation.direction, attrs.space);
+    Ok((bounds, Node::Group(attrs, used, nodes)))
   }
 
   fn group_rect(bounds: &Rect, title: &[StyledText], padding: f32, config: &Config) -> Rect {
@@ -218,13 +220,20 @@ impl<'i> Diagram<'i> {
     }
     attrs.copy_same(index.last_closed(&name));
 
+    let direction = config.continuation.direction;
     let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config).unwrap_or_else(|| {
       let (title, size) = (&attrs.title, attrs.size(defaults));
+      let size = match shape {
+        // Otherwise it is not round anymore
+        Shape::Circle => Size::new(size.width - attrs.space, size.height - attrs.space),
+        _ => Self::adjust_rect(&Rect::from_size(size), direction, -attrs.space).size()
+      };
       match shape {
         Shape::Diamond => Self::paragraph_in_diamond(title, size, config),
         _ => Self::paragraph_sized(title, size, Self::curves_height(&shape, attrs.radius), config)
       }
     });
+    size.height += attrs.padding;
     if name == ShapeName::Circle {
       size.width = size.height;
     }
@@ -235,31 +244,9 @@ impl<'i> Diagram<'i> {
     index.position_rect(&attrs.location, &mut used);
     index.add_closed(name, &attrs, used);
 
-    (used, Node::Closed(attrs, used, paragraph, shape))
-  }
-
-  fn box_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
-    let mut attrs = ClosedAttributes::from(pair, config, &config.rectangle);
-    attrs.copy_same(index.last_closed(&ShapeName::Box));
-
-    let direction = config.continuation.direction;
-    let (paragraph, size) = Self::paragraph_fitted(&mut attrs, &Shape::Rectangle, config).unwrap_or_else(|| {
-      let rect = Self::adjust_rect(&Rect::from_size(attrs.size(&config.rectangle)), direction, -attrs.space);
-      Self::paragraph_sized(&attrs.title, rect.size(), 0., config)
-    });
-    let mut inner = Rect::from_point_and_size(*cursor, size);
-    inner.bottom += attrs.padding; // for text
-    Self::move_to_outline(&mut attrs, &ShapeName::Box, inner.size());
-
-    Self::adjust_topleft(&config.continuation, &mut inner);
-    index.position_rect(&attrs.location, &mut inner);
-
-    let outer = Self::adjust_rect(&inner, direction, attrs.space);
-    index.add_closed(ShapeName::Box, &attrs, outer);
-
-    // TODO explain the outer bounds concept with regards to the continuation cursor
-    let bounds = Self::adjust_rect(&outer, direction, attrs.padding);
-    (bounds, Node::Closed(attrs, inner, paragraph, Shape::Rectangle))
+    // The gap is not part of the shape, so connections start at its outline but the next shape comes after the gap
+    let bounds = Self::adjust_rect(&used, direction, attrs.space + attrs.padding);
+    (bounds, Node::Closed(attrs, used, paragraph, shape))
   }
 
   /// The edge that a shape is placed by, like `.nw`, has to be on its outline too

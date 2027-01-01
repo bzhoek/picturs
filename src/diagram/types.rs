@@ -274,7 +274,6 @@ impl Config {
       text: ShapeConfig::default(),
       unit: Unit::default(),
       file: ShapeConfig {
-        padding: 8.0,
         width: HEIGHT.pixels(),
         height: WIDTH.pixels(),
         radius: FILE_FOLD.pixels(),
