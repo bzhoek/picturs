@@ -357,7 +357,9 @@ impl<'i> Diagram<'i> {
   fn path_from<'a>(pair: &Pair<'a, Rule>, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
     let attrs = OpenAttributes::from(pair, config);
 
-    let points = index.points_from_movements(cursor, &attrs.movements);
+    let start = attrs.source.as_ref().and_then(|source| index.point_from(source)).unwrap_or(*cursor);
+    let mut points = index.points_from_movements(&start, &attrs.movements);
+    points.extend(attrs.target.as_ref().and_then(|target| index.point_from(target)));
     let used = Bounds::bounds_from_points(&points);
     index.insert_shape(ShapeName::Path, attrs.id, used);
 

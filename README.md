@@ -50,7 +50,13 @@ arrow from a.e to b.w
 arrow from a.e end b.w
 ```
 
-In a `path`, `to` adds a point, so it can be used more than once.
+In a `path`, `to` adds a point, so it can be used more than once. It starts at the cursor without `from`, and `end` is always the last point:
+
+```pic
+box.a "A"
+box.b "B" 1in right
+path from a.s 1cm down to b.s
+```
 
 Connections and paths can be `dashed` or `dotted`, like the outline of closed shapes:
 

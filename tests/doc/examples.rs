@@ -5,7 +5,7 @@ mod tests {
   #[test]
   fn examples_are_valid() {
     for (file, text, count) in [
-      ("README.md", include_str!("../../README.md"), 12),
+      ("README.md", include_str!("../../README.md"), 13),
       ("TUTORIAL.md", include_str!("../TUTORIAL.md"), 3),
     ] {
       let examples: Vec<_> = text.split("```pic\n").skip(1)

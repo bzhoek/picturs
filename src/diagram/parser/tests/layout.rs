@@ -144,6 +144,22 @@ fn connection_to_nth_shape() {
 }
 
 #[test]
+fn path_between_shapes() {
+  let shapes = "box.a box.b 92 right";
+  for (path, points) in [
+    ("path 10 down to a.s", vec![(308.5, 0.5), (308.5, 10.5), (54.5, 36.5)]),
+    ("path from a.s to b.s", vec![(54.5, 36.5), (254.5, 36.5)]),
+    ("path to b.s from a.s", vec![(54.5, 36.5), (254.5, 36.5)]),
+    ("path from a.s 10 down to b.s 10 down", vec![(54.5, 36.5), (54.5, 46.5), (254.5, 36.5), (254.5, 46.5)]),
+    ("path from 1/4 a.s 10 down", vec![(27.5, 36.5), (27.5, 46.5)]),
+    ("path from a.s 10 down end b.s", vec![(54.5, 36.5), (54.5, 46.5), (254.5, 36.5)]),
+    ("path from a.s end b.s 10 down", vec![(54.5, 36.5), (54.5, 46.5), (254.5, 36.5)]),
+  ] {
+    assert_eq!(points, points_of(&format!("{shapes} {path}")), "{path}");
+  }
+}
+
+#[test]
 fn first_is_still_an_id() {
   let string = "box.a box.first 1cm right line from first\nbox";
   assert_eq!(points_of("box.a box.b 1cm right line from b\nbox"), points_of(string));

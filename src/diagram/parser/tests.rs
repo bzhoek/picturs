@@ -97,7 +97,7 @@ fn find_closed<'a>(nodes: &'a [Node], name: &str) -> Option<&'a Rect> {
 
 fn find_points<'a>(nodes: &'a [Node]) -> Vec<&'a Vec<Point>> {
   nodes.iter().flat_map(|node| match node {
-    Node::Open(_, _, Shape::Line(points, ..) | Shape::Arrow(points, ..) | Shape::Sline(points, ..)) => vec![points],
+    Node::Open(_, _, Shape::Line(points, ..) | Shape::Arrow(points, ..) | Shape::Sline(points, ..) | Shape::Path(points, ..)) => vec![points],
     Node::Group(_, _, children) => find_points(children),
     _ => vec![]
   }).collect()
