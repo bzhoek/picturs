@@ -151,6 +151,29 @@ fn connection_to_nth_shape() {
 }
 
 #[test]
+fn diameter_of_circle() {
+  for (string, diameter) in [
+    ("circle.a", 72.),
+    ("circle.a wd 100", 100.),
+    ("circle.a ht 100", 100.),
+    ("circle.a ht 60 wd 100", 60.),
+    ("circle.a wd 2u", 144.),
+    ("circle wd 100 circle.a same", 100.),
+    ("circle ht 60 circle.a wd 100 same", 100.),
+    ("set circle wd 100 circle.a", 100.),
+    ("set circle ht 60 circle.a", 60.),
+    ("set circle wd 100 ht 60 circle.a", 60.),
+    ("set circle ht 60 set circle wd 100 circle.a", 100.),
+    ("set circle ht 60 set circle dashed circle.a", 60.),
+    ("set circle ht 60 circle.a wd 100", 100.),
+    ("circle.a wd 200 \"aaa bbb ccc ddd\"", 200.),
+  ] {
+    let size = rect_of(string, "a").size();
+    assert_eq!((diameter, diameter), (size.width, size.height), "{string}");
+  }
+}
+
+#[test]
 fn location_at_shape() {
   for (at, equal) in [
     ("at a", "at from a"),

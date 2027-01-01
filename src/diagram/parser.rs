@@ -200,6 +200,11 @@ impl<'i> Diagram<'i> {
 
   fn closed_from<'a>(pair: &Pair<'a, Rule>, name: ShapeName, shape: Shape, defaults: &ShapeConfig, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
     let mut attrs = ClosedAttributes::from(pair, config, defaults);
+    // With `fit` the width is for the text, and the circle goes around it
+    if name == ShapeName::Circle && !attrs.fit {
+      attrs.height = attrs.height.or(attrs.width);
+      attrs.width = attrs.height;
+    }
     attrs.copy_same(index.last_closed(&name));
 
     let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config).unwrap_or_else(|| {
@@ -475,6 +480,7 @@ impl<'i> Diagram<'i> {
     };
 
     let unit = &config.unit;
+    let has_height = inner.clone().any(|pair| pair.as_rule() == Rule::height);
     inner.for_each(|pair| {
       match pair.as_rule() {
         Rule::stroke => shape.stroke = Conversion::color_from(pair).unwrap_or(shape.stroke),
@@ -489,6 +495,10 @@ impl<'i> Diagram<'i> {
         }
       }
     });
+    if name == "circle" {
+      let diameter = if has_height { shape.height } else { shape.width };
+      (shape.width, shape.height) = (diameter, diameter);
+    }
   }
 
   fn displace_from_start(start: Point, movement: &Option<Displacement>, flow: &Continuation, default: f32) -> Point {
