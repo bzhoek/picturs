@@ -1,5 +1,7 @@
 WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
 // WHITESPACE = { ( " "* ~ "\\" ~ NEWLINE ~ " "* ) }
+// pest allows this wherever whitespace is allowed. `#` cannot be here too, because it also starts a color
+COMMENT = _{ "/*" ~ (!"*/" ~ ANY)* ~ "*/" }
 picture = _{ SOI ~ configuration* ~ statements* ~ EOI }
 configuration = _{ grid | canvas }
 grid = { "grid" }
@@ -19,8 +21,8 @@ continue_prefix = _{ "continue" ~ "from"? }
 continue_direction = { "right-top" | "down-left" }
 
 // config
-unit_config = { "set unit" ~ unit }
-font_config = { "set font" ~ string? ~ size? }
+unit_config = { "set" ~ "unit" ~ unit }
+font_config = { "set" ~ "font" ~ string? ~ size? }
 closed_config = { "set" ~ closed_shapes ~ (padding | width| height | radius | space | stroke | fill | text_color | thickness | effect )* }
 closed_shapes = { "box" | "circle" | "cylinder" | "diamond" | "ellipse" | "file" | "group" | "oval" }
 line_config = { "set" ~ open_shapes ~ (length | stroke | thickness | effect)* }

@@ -482,6 +482,19 @@ fn svg_errors() {
 }
 
 #[test]
+fn block_comments() {
+  for string in [
+    "/* first */ box \"a\" color red line", "box \"a\" color red line /* last */", "/**/box/***/\"a\"/* * / */color/*x*/red line",
+    "box \"a\" /* over\ntwo lines */ color red\nline", "box \"a\" color red # one /* two\nline", "box \"a\" color red // one */ two\nline",
+  ] {
+    assert_eq!(create_diagram("box \"a\" color red line").nodes, create_diagram(string).nodes, "{string}");
+  }
+  assert_eq!(create_diagram("set unit cm set font 9pt box wd 3").nodes, create_diagram("set /**/ unit cm set /**/ font 9pt box wd 3").nodes);
+  assert_ne!(create_diagram("box \"a /* b */\"").nodes, create_diagram("box \"a\"").nodes);
+  assert!(Diagram::inset((32, 32), (0, 0)).parse_string("box /* no end").is_err());
+}
+
+#[test]
 fn comment_on_last_line() {
   assert_eq!(create_diagram("box").nodes, create_diagram("box # comment").nodes);
 }

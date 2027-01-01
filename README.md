@@ -39,6 +39,15 @@ Open and closed shaped share many attributes, but some only apply to one type:
 | height    | target    |
 | padding   | arrows    |
 
+`#` and `//` start a comment that runs to the end of the line, after a complete statement. `/* */` can be anywhere, except inside a name, a number or a string:
+
+```pic
+# Two connected shapes
+box "A" /* color red */ thick
+arrow
+box "B" // the last one
+```
+
 ### Connections
 
 `line`, `sline`, `arrow` and `arc` go `from` one shape `to` another. `end` means the same as `to`:
