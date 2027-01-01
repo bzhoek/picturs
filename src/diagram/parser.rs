@@ -71,9 +71,11 @@ impl<'i> Diagram<'i> {
       if let Some((rect, node)) = result {
         match node {
           Node::Open(_, _, Shape::Arc(ref arc, ..)) => cursor = arc.end,
-          // The middle of the side is not where a diagonal line ends
-          Node::Open(ref attrs, _, Shape::Line(ref points, ..) | Shape::Arrow(ref points, ..) | Shape::Sline(ref points, ..))
-          if attrs.movements.len() > 1 => cursor = points[points.len() - 1],
+          // The middle of the side is not where a slanted line ends.
+          // A path can be the outline of a shape, so what follows goes beside it.
+          Node::Open(_, _, Shape::Line(ref points, ..) | Shape::Arrow(ref points, ..) | Shape::Sline(ref points, ..)) => {
+            cursor = points[points.len() - 1]
+          }
           Node::Open(_, rect, _) => cursor = config.continuation.end.edge_point(&rect),
           _ => cursor = config.continuation.end.edge_point(&rect)
         }
@@ -296,7 +298,7 @@ impl<'i> Diagram<'i> {
       }
     };
     let rect = arc.bounds();
-    index.add_open(ShapeName::Arc, &attrs, rect);
+    index.add_line(ShapeName::Arc, &attrs, rect, arc.end);
 
     let shape = Shape::Arc(arc, attrs.captions.clone(), attrs.endings.clone());
     (Self::used_with_captions(&attrs.captions, rect), Node::Open(attrs, rect, shape))
@@ -332,7 +334,7 @@ impl<'i> Diagram<'i> {
       index.chop(&mut points, attrs.source.as_ref(), attrs.target.as_ref());
     }
     let rect = Bounds::bounds_from_points(&points);
-    index.add_open(name, &attrs, rect);
+    index.add_line(name, &attrs, rect, points[points.len() - 1]);
 
     (attrs, points, rect)
   }
@@ -364,7 +366,7 @@ impl<'i> Diagram<'i> {
     }
     let rect = Bounds::bounds_from_points(&points);
 
-    index.add_open(ShapeName::Line, &attrs, rect);
+    index.add_line(ShapeName::Line, &attrs, rect, points[points.len() - 1]);
 
     let shape = Shape::Sline(points,attrs.captions.clone(), attrs.endings.clone());
     (rect, Node::Open(attrs, rect, shape))

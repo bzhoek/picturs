@@ -82,6 +82,8 @@ pub(crate) struct IndexedShape {
   id: Option<String>,
   rect: Rect,
   radius: Radius,
+  /// Where a line stops, because the edges of its rectangle can be far from it
+  end: Option<Point>,
 }
 
 impl IndexedShape {
@@ -158,7 +160,14 @@ impl<'a> Index<'a> {
   }
 
   fn insert(&mut self, name: ShapeName, id: Option<&str>, rect: Rect, radius: Radius) {
-    self.shapes.push(IndexedShape { name, id: id.map(str::to_owned), rect, radius });
+    self.shapes.push(IndexedShape { name, id: id.map(str::to_owned), rect, radius, end: None });
+  }
+
+  pub(crate) fn add_line(&mut self, name: ShapeName, attrs: &OpenAttributes<'a>, rect: Rect, end: Point) {
+    self.add_open(name, attrs, rect);
+    if let Some(shape) = self.shapes.last_mut() {
+      shape.end = Some(end);
+    }
   }
 
   pub(crate) fn last_open(&self, name: &ShapeName) -> Option<&OpenAttributes<'a>> {
@@ -185,6 +194,9 @@ impl<'a> Index<'a> {
 
   fn offset_index(&self, object: &ObjectEdge, movements: &[Displacement]) -> Option<Rect> {
     self.find_object(&object.id).map(|shape| {
+      if let Some(end) = shape.end.filter(|_| object.id == "#last") {
+        return Self::offset_from_rect(&Rect::from_point_and_size(end, (0., 0.)), &Edge::center(), movements);
+      }
       Self::offset_from_rect(&shape.rect, &shape.outline_edge(&object.edge), movements)
     })
   }
