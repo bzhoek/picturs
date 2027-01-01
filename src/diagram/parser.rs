@@ -386,7 +386,7 @@ impl<'i> Diagram<'i> {
     index.insert_shape(ShapeName::Text, id, used);
 
     let shape = Shape::Text(paragraph, location.clone());
-    let attrs = ClosedAttributes {
+    let mut attrs = ClosedAttributes {
       id,
       width: Some(used.width()),
       height: Some(used.height()),
@@ -397,6 +397,11 @@ impl<'i> Diagram<'i> {
       thickness: THICKNESS,
       ..Default::default()
     };
+    attributes.into_inner().for_each(|pair| match pair.as_rule() {
+      Rule::stroke => attrs.stroke = Conversion::color_from(pair).unwrap_or(attrs.stroke),
+      Rule::fill => attrs.fill = Conversion::fill_from(pair).unwrap_or(attrs.fill),
+      _ => {}
+    });
     (used, Node::Closed(attrs, used, None, shape))
   }
 

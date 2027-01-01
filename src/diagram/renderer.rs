@@ -74,7 +74,11 @@ impl Renderer {
 
           if fill.a() > 0 {
             canvas.fill_with(*fill);
-            Self::draw_closed(canvas, &used, *radius, shape);
+            match shape {
+              // Not in `draw_closed`, because text has no outline
+              Shape::Text(..) => canvas.rectangle(&used, 0.),
+              _ => Self::draw_closed(canvas, &used, *radius, shape)
+            }
           }
           canvas.stroke_with(*thickness, *stroke, effect);
           if canvas.is_visible() {

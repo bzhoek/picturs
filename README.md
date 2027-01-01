@@ -180,6 +180,8 @@ box "red" color red fill red text red thick
 
 `grey`, `dgrey` and `lgrey` also work. All three accept hex values too, such as `color #645590 fill #E0DDE9 text #645590`. A hex value is used as it is, so `fill` does not make it lighter.
 
+For a `text` statement, `color` is the color of the letters and `fill` the background, as in `text "Note" color red fill yellow`.
+
 ### Alignment
 
 The position of captions on lines and arrows is determined by the alignment suffix, like `above` and `below` for horizontal lines.
