@@ -374,7 +374,7 @@ impl<'i> Diagram<'i> {
     let used = Bounds::bounds_from_points(&points);
     index.insert_shape(ShapeName::Path, attrs.id, used);
 
-    let shape = Shape::Path(points, attrs.caption.clone());
+    let shape = Shape::Path(points, attrs.caption.clone(), attrs.endings.clone());
     (used, Node::Open(attrs, used, shape))
   }
 

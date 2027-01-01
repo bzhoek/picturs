@@ -642,7 +642,7 @@ fn next_shape_starts_at_end_of_arc() {
 #[test]
 fn path_and_dot() {
   let diagram = create_diagram("box.a path 10 right 20 down to a.s dot at a.n");
-  let [_, Node::Open(_, _, Shape::Path(points, _)), Node::Open(_, _, Shape::Dot(point, ..))] = &diagram.nodes[..] else {
+  let [_, Node::Open(_, _, Shape::Path(points, ..)),Node::Open(_, _, Shape::Dot(point, ..))] = &diagram.nodes[..] else {
     panic!("Expected path and dot")
   };
   assert_eq!([(108.5, 0.5), (118.5, 0.5), (118.5, 20.5), (54.5, 36.5)].map(Point::from).to_vec(), *points);

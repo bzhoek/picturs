@@ -154,11 +154,6 @@ impl Renderer {
         }
         Self::draw_caption_in(caption, used, canvas);
       }
-      Shape::Path(points, caption) => {
-        let points = Self::align_points(points, *thickness);
-        Self::draw_connection(&points, &Endings::default(), *thickness, effect, canvas);
-        Self::draw_caption_in(caption, used, canvas);
-      }
       Shape::Dot(point, radius, caption) => {
         let point = Self::align_point(point, *thickness);
         canvas.fill_with(*color);
@@ -167,7 +162,7 @@ impl Renderer {
         used.outset((*radius, *radius));
         Self::draw_caption_in(caption, &used, canvas);
       }
-      Shape::Arrow(points, caption, endings) | Shape::Line(points, caption, endings) | Shape::Sline(points, caption, endings) => {
+      Shape::Arrow(points, caption, endings) | Shape::Line(points, caption, endings) | Shape::Sline(points, caption, endings) | Shape::Path(points, caption, endings) => {
         let points = Self::align_points(points, *thickness);
         Self::draw_connection(&points, endings, *thickness, effect, canvas);
         Self::draw_caption_in(caption, used, canvas);

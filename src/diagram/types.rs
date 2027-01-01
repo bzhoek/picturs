@@ -56,7 +56,7 @@ pub enum Shape {
   Arrow(Vec<Point>, Option<Caption>, Endings),
   Line(Vec<Point>, Option<Caption>, Endings),
   Sline(Vec<Point>, Option<Caption>, Endings),
-  Path(Vec<Point>, Option<Caption>),
+  Path(Vec<Point>, Option<Caption>, Endings),
 
   Dot(Point, Radius, Option<Caption>),
 }

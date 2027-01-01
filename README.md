@@ -58,6 +58,8 @@ box.b "B" 1in right
 path from a.s 1cm down to b.s
 ```
 
+`->`, `<-` and `<->` draw arrowheads and `*-*` dots at the ends of a `path`, `line` or `arc`.
+
 Connections and paths can be `dashed` or `dotted`, like the outline of closed shapes:
 
 ```pic

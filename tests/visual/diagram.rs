@@ -193,6 +193,18 @@ mod tests {
   }
 
   #[test]
+  fn path_endings() {
+    let string = r#"
+      box.a "A"
+      box.b "B" 1in right
+      path -> from a.s 1cm down to b.s
+      path <-> from a.n 1cm up to b.n thick color red
+      path *-* from b.e 1cm right 1cm down 1cm left dashed
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn dashed_and_dotted() {
     let string = r#"
       box.a "A"
