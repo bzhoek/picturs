@@ -15,6 +15,7 @@ use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::rules::Rules;
 use crate::diagram::types::{Caption, Config, Continuation, Displacement, Edge, EdgeDirection, Ending, Endings, Node, ObjectEdge, Paragraph, Shape, ShapeConfig, Unit, ARC_RADIUS, BLOCK_PADDING, HEIGHT, THICKNESS};
+use crate::fonts;
 use crate::skia::Canvas;
 
 #[cfg(test)]
@@ -354,8 +355,9 @@ impl<'i> Diagram<'i> {
     let fit = Rules::dig_rule(&attributes, Rule::fit);
     let paragraph = match fit {
       Some(_) => {
-        let bounds = config.measure_string(title);
-        Paragraph { text: title.into(), widths: vec![bounds.width()], height: bounds.height(), size: bounds.size() }
+        let width = config.measure_string(title).width();
+        let height = fonts::line_height(&config.font);
+        Paragraph { text: title.into(), widths: vec![width], height, size: Size::new(width, height) }
       }
       None => {
         let width = Conversion::width_into(&attributes, &config.unit).unwrap_or(config.text.width);

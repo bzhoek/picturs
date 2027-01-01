@@ -23,11 +23,11 @@ When you add more shapes, they continue in a `flow` direction. The default flows
 
 ```pic
 line
-box "Hello"
+box "box"
 arrow
 ```
 
-![](snapshots/placement-flow_right.png)
+![](snapshots/flow-flow_default_is_right.png)
 
 ### Shapes
 

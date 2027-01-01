@@ -4,6 +4,7 @@ use log::warn;
 use skia_safe::textlayout::TextAlign;
 use skia_safe::{Color, PaintStyle, Point, Rect};
 
+use crate::fonts;
 use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::parser::TEXT_PADDING;
 use crate::diagram::types::Node::{Closed, Group, Open};
@@ -55,7 +56,7 @@ impl Renderer {
           if let Some(title) = title {
             canvas.fill_with(Color::BLACK);
             let inset = used.with_inset((TEXT_PADDING, TEXT_PADDING));
-            let origin = (inset.left, inset.bottom - canvas.font.metrics().0);
+            let origin = (inset.left, inset.bottom - fonts::line_height(&canvas.font));
             canvas.draw_paragraph(title, origin, inset.width());
           }
 
@@ -169,7 +170,7 @@ impl Renderer {
     if paragraph.widths.len() > 1 {
       Self::render_paragraph(canvas, used, &paragraph.text);
     } else {
-      canvas.text(&paragraph.text, (used.left, used.top + canvas.font.metrics().0));
+      canvas.text(&paragraph.text, (used.left, used.top + fonts::line_height(&canvas.font)));
     }
   }
 

@@ -247,14 +247,15 @@ impl Config {
   pub fn measure_strings(&self, text: &str, width: f32) -> (Vec<scalar>, scalar) {
     let (font_height, _font_metrics) = self.font.metrics();
     let advance = font_height / 4.;
+    let line_height = fonts::line_height(&self.font);
 
-    let (mut x, mut y) = (0.0, font_height);
+    let (mut x, mut y) = (0.0, line_height);
     let mut widths: Vec<scalar> = vec![];
 
     for word in text.split_whitespace() {
       let word_width = fonts::measure(word, &self.font);
       if x + word_width > width {
-        y += font_height;
+        y += line_height;
         widths.push(x.ceil());
         x = 0.;
       }

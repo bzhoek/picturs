@@ -26,7 +26,7 @@ mod tests {
     let mut paragraph = canvas.paragraph("LOREMSES\nIPSUM", 256.0, TextAlign::Center);
     let size = Size::new(paragraph.min_intrinsic_width(), paragraph.height());
     paragraph.layout(size.width.ceil());
-    assert_eq!((size.width, size.height), (88.91, 36.));
+    assert_eq!((size.width, size.height), (88.91, 40.));
 
     let origin = Point::new(8., 8.);
     canvas.paint_paragraph(&mut paragraph, origin);
@@ -47,7 +47,7 @@ mod tests {
 
     let paragraph = canvas.paragraph(LOREM_IPSUM, 256.0, TextAlign::Left);
     let widths = (paragraph.min_intrinsic_width(), paragraph.max_intrinsic_width().round());
-    assert_eq!((widths, paragraph.height()), ((90.74, 3083.), 252.)); // the maximum is apparently the whole line
+    assert_eq!((widths, paragraph.height()), ((90.74, 3083.), 280.)); // the maximum is apparently the whole line
   }
 
   #[test]
@@ -56,7 +56,7 @@ mod tests {
     let mut canvas = test_canvas((420, 420));
 
     let mut paragraph = canvas.paragraph(EMOJI_IPSUM, 320.0, TextAlign::Left);
-    assert_eq!(paragraph.height(), 74.);
+    assert_eq!(paragraph.height(), 60.);
 
     canvas.paint_paragraph(&mut paragraph, (16, 16));
     assert_canvas!(canvas);

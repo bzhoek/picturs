@@ -57,7 +57,7 @@ mod tests {
     assert_canvas!(canvas);
 
     assert_eq!(widths, vec!(286.0, 32.0));
-    assert!((height - 36.8).abs() < 0.01, "{height}");
+    assert_eq!(40., height);
   }
 
   #[test]

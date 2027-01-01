@@ -212,14 +212,19 @@ impl Canvas {
     textstyle.set_font_families(&[self.font.typeface().family_name()]);
     textstyle.set_foreground_paint(&self.text_paint());
 
+    // Without a forced strut, lines with characters from another font get a different height
     let mut strutstyle = StrutStyle::new();
-    strutstyle.set_font_size(self.font.size() * 1.0);
+    strutstyle.set_font_families(&[self.font.typeface().family_name()]);
+    strutstyle.set_font_size(self.font.size());
+    strutstyle.set_height(fonts::line_height(&self.font) / self.font.size());
+    strutstyle.set_height_override(true);
+    strutstyle.set_half_leading(true);
     strutstyle.set_strut_enabled(true);
     strutstyle.set_force_strut_height(true);
 
     let mut paragraph_style = ParagraphStyle::new();
     paragraph_style.set_text_align(align);
-    // paragraph_style.set_strut_style(strutstyle);
+    paragraph_style.set_strut_style(strutstyle);
 
     let mut paragraph_builder = ParagraphBuilder::new(&paragraph_style, &self.font_collection);
     paragraph_builder.push_style(&textstyle);
@@ -242,15 +247,16 @@ impl Canvas {
   pub fn draw_paragraph(&mut self, text: &str, origin: impl Into<Point>, width: f32) -> (Vec<scalar>, scalar) {
     let (font_height, _font_metrics) = self.font.metrics();
     let advance = font_height / 4.;
+    let line_height = fonts::line_height(&self.font);
 
     let origin = origin.into();
-    let (mut x, mut y) = (0.0, font_height);
+    let (mut x, mut y) = (0.0, line_height);
     let mut widths: Vec<scalar> = vec![];
 
     for word in text.split_whitespace() {
       let word_width = fonts::measure(word, &self.font);
       if x + word_width > width {
-        y += font_height;
+        y += line_height;
         widths.push(x.ceil());
         x = 0.;
       }
