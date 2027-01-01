@@ -476,18 +476,23 @@ impl<'i> Diagram<'i> {
   }
 
   fn paragraph_sized(title: Option<&str>, size: Size, config: &Config) -> (Option<Paragraph>, Size) {
-    let paragraph = title.map(|title| Self::paragraph_from(title, size.width, config));
-    let height = paragraph.as_ref().map_or(size.height, |paragraph| size.height.max(paragraph.height));
-    (paragraph, Size::new(size.width, height))
+    let Some(title) = title else { return (None, size) };
+    let height = Self::wrapped_height(title, size.width, config);
+    let size = Size::new(size.width, size.height.max(height));
+    (Some(Paragraph { text: title.into(), widths: vec![], height, size }), size)
+  }
+
+  fn wrapped_height(title: &str, width: f32, config: &Config) -> f32 {
+    title.split('\n').map(|line| config.measure_strings(line, width - 2. * TEXT_PADDING).1).sum()
   }
 
   /// Sets the size that is not given explicitly, so that `same` can repeat it
   fn paragraph_fitted(attrs: &mut ClosedAttributes, shape: &Shape, config: &Config) -> Option<(Option<Paragraph>, Size)> {
     let title = attrs.title.as_deref().filter(|_| attrs.fit)?;
-    let lines = title.split('\n');
     let (width, text_height) = match attrs.width {
-      Some(width) => (width, lines.map(|line| config.measure_strings(line, width - 2. * TEXT_PADDING).1).sum()),
+      Some(width) => (width, Self::wrapped_height(title, width, config)),
       None => {
+        let lines = title.split('\n');
         let widest = lines.clone().map(|line| fonts::measure(line, &config.font)).fold(0., f32::max);
         (widest.ceil() + FIT_SPACE.0, lines.count() as f32 * fonts::line_height(&config.font))
       }

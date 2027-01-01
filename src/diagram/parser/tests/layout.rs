@@ -140,6 +140,23 @@ fn text_grows_height_from_center() {
 }
 
 #[test]
+fn line_breaks_grow_height() {
+  for (text, height) in [
+    (r#""a" "b" "c""#, 72.),
+    (r#""a" "b" "c" "d" "e""#, 100.),
+    (r#""a\nb\nc\nd\ne""#, 100.),
+    (r#""a" "" "c" "" "e""#, 100.),
+    (r#""a" "b" "aaa bbb ccc ddd" wd 40"#, 120.),
+  ] {
+    for shape in ["box", "cylinder", "ellipse", "oval"] {
+      let string = format!("{shape}.a {text}");
+      let rect = rect_of(&string, "a");
+      assert_eq!((height, 0.5), (rect.height(), rect.center_y()), "{string}");
+    }
+  }
+}
+
+#[test]
 fn text_size() {
   for (string, width, height) in [
     ("text.a \"a\"", 108., 28.),
