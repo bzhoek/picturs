@@ -14,6 +14,7 @@ pub mod arc;
 mod attributes;
 pub mod bounds;
 mod check;
+mod route;
 
 /// Panics on invalid input, use [`Diagram::parse_string`] to handle errors
 pub fn create_diagram(string: &str) -> Diagram<'_> {

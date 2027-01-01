@@ -10,6 +10,7 @@ use crate::fonts::{self, default_font};
 use skia_safe::{scalar, Color, Font, Point, Rect, Size, Vector};
 
 use crate::diagram::parser::TEXT_PADDING;
+use crate::diagram::route::Heading;
 use crate::diagram::types::EdgeDirection::{Horizontal, Vertical};
 use crate::skia::{file_fold, Effect};
 use crate::trig::{x_from_degrees, y_from_degrees};
@@ -600,6 +601,25 @@ impl Edge {
 
   pub fn vertical(&self) -> bool {
     self.x == 0.
+  }
+
+  fn is_corner(&self) -> bool {
+    (self.x.abs() - self.y.abs()).abs() < 0.001
+  }
+
+  /// Away from the nearest side, and for a corner its first letter. The center has none.
+  pub(crate) fn heading(&self) -> Option<Heading> {
+    let vertical = if self.is_corner() { self.direction == Vertical } else { self.y.abs() > self.x.abs() };
+    Heading::of(if vertical { Point::new(0., self.y) } else { Point::new(self.x, 0.) })
+  }
+
+  /// A line can leave a corner in two directions, so it follows neither side
+  pub(crate) fn is_followed_by(&self, line: Point) -> bool {
+    !self.is_corner() && match self.heading() {
+      Some(Heading::Up | Heading::Down) => line.y == 0. && line.x != 0.,
+      Some(Heading::Left | Heading::Right) => line.x == 0. && line.y != 0.,
+      None => false
+    }
   }
 }
 

@@ -296,7 +296,7 @@ mod tests {
       move
       box.alexa "Alexa"
     }
-    line from hap.e to hapf.n "fork"
+    line route from hap.e to hapf.n "fork"
     "#;
     assert_diagram!(string, None);
   }
