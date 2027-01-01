@@ -260,6 +260,20 @@ mod tests {
   }
 
   #[test]
+  fn closed_paths() {
+    let string = r#"
+      path 1in right 1in down close fill yellow color red "triangle" below
+      move 1in right
+      path 1in right 0.5in down 1in left close thickest dashed
+      move 1in right
+      path 1in right 0.5in up 0.5in right 1in down 1.5in left close fill green thin
+      move 1in right
+      path 1in right 1in down 1in left close fill blue invisible
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn font_in_group() {
     let string = r#"
       group "Title" color black { set font 16pt box "B" }

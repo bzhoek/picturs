@@ -68,9 +68,9 @@ impl Renderer {
             canvas.rectangle(&Self::align_rect(used, *thickness), *radius);
           }
         }
-        Open(OpenAttributes { thickness, stroke, effect, .. }, used, shape) => {
-          let used = Self::align_rect(used, *thickness);
-          Self::render_shape(canvas, &used, &stroke.unwrap_or(Color::BLACK), shape, thickness, effect);
+        Open(attrs, used, shape) => {
+          let used = Self::align_rect(used, attrs.thickness);
+          Self::render_shape(canvas, &used, attrs, shape);
         }
         Closed(ClosedAttributes { radius, thickness, effect, stroke, fill, text, location, endings, .. }, used, paragraph, shape) => {
           let used = Self::align_rect(used, *thickness);
@@ -144,7 +144,9 @@ impl Renderer {
     }
   }
 
-  fn render_shape(canvas: &mut Canvas, used: &Rect, color: &Color, shape: &Shape, thickness: &f32, effect: &Effect) {
+  fn render_shape(canvas: &mut Canvas, used: &Rect, attrs: &OpenAttributes, shape: &Shape) {
+    let OpenAttributes { thickness, effect, .. } = attrs;
+    let color = &attrs.stroke.unwrap_or(Color::BLACK);
     canvas.stroke_with(*thickness, *color, &Solid);
     match shape {
       Shape::Arc(arc, captions, endings) => {
@@ -169,6 +171,19 @@ impl Renderer {
         used.outset((*radius, *radius));
         Self::draw_captions_in(captions, &used, canvas);
       }
+      Shape::Path(points, captions, _) if attrs.closed => {
+        let points: Vec<Point> = points.iter().map(|point| Self::align_point(point, *thickness)).collect();
+        if attrs.fill.a() > 0 {
+          canvas.fill_with(attrs.fill);
+          Self::trace_polygon(canvas, &points);
+          canvas.fill();
+        }
+        canvas.stroke_with(*thickness, *color, effect);
+        Self::trace_polygon(canvas, &points);
+        canvas.stroke();
+        canvas.set_effect(&Solid, 0.);
+        Self::draw_captions_in(captions, used, canvas);
+      }
       Shape::Arrow(points, captions, endings) | Shape::Line(points, captions, endings) | Shape::Sline(points, captions, endings) | Shape::Path(points, captions, endings) => {
         let points = Self::align_points(points, *thickness);
         Self::draw_connection(&points, endings, *thickness, effect, canvas);
@@ -176,6 +191,15 @@ impl Renderer {
       }
       _ => warn!("Cannot render: {:?}", shape),
     }
+  }
+
+  fn trace_polygon(canvas: &mut Canvas, points: &[Point]) {
+    let [first, others @ ..] = points else { return };
+    canvas.move_to(first.x, first.y);
+    for point in others {
+      canvas.line_to(point.x, point.y);
+    }
+    canvas.close_path();
   }
 
   /// The title of a group is at the bottom, so its first line depends on the height of all lines

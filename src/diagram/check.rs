@@ -14,7 +14,24 @@ pub(crate) fn check_statement(pair: &Pair<Rule>, index: &Index) -> Result<(), Pa
     Rule::group => Rules::find_rule(pair, Rule::closed_attributes)
       .map_or(Ok(()), |attributes| check_inner(&attributes, index)),
     Rule::text if Rules::dig_rule(pair, Rule::string).is_none() => Err(error_at(pair, "text needs a string".into())),
+    Rule::path => check_path(pair).and_then(|_| check_inner(pair, index)),
     _ => check_inner(pair, index)
+  }
+}
+
+fn check_path(pair: &Pair<Rule>) -> Result<(), ParseError> {
+  let find = |rule| Rules::dig_rule(pair, rule);
+  match (find(Rule::close), find(Rule::fill), find(Rule::endings)) {
+    (None, Some(fill), _) => Err(error_at(&fill, "fill needs a path with close".into())),
+    (Some(_), _, Some(endings)) => Err(error_at(&endings, "a path with close has no ends".into())),
+    (Some(close), ..) => {
+      let points = pair.clone().into_inner().flatten()
+        .filter(|inner| matches!(inner.as_rule(), Rule::rel_movement | Rule::abs_movement | Rule::target))
+        .count();
+      // The start is a point too
+      if points < 2 { Err(error_at(&close, "close needs at least 3 points".into())) } else { Ok(()) }
+    }
+    _ => Ok(())
   }
 }
 

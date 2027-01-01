@@ -79,6 +79,14 @@ arrow from a to b chop
 
 ![Connections that stop at the outline](tests/snapshots/diagram-chop.png)
 
+`close` connects the end of a `path` to its start. Only then it can have a `fill`:
+
+```pic
+path 1in right 1in down close fill yellow color red
+```
+
+![Closed paths](tests/snapshots/diagram-closed_paths.png)
+
 A `line` or `arrow` is straight, so several movements add up to one. A `path` turns a corner at every movement:
 
 ```pic
