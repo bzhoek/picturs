@@ -29,6 +29,21 @@ mod tests {
   }
 
   #[test]
+  fn padding() {
+    let string = r#"
+      box.a "box" pd 16
+      circle "circle" pd 16
+      cylinder "cylinder" pd 16
+      diamond "diamond" pd 16
+      ellipse "ellipse" pd 16
+      file "file" pd 16
+      oval "oval" pd 16
+      box "no padding"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn shrink() {
     let string = r#"
       group color blue {

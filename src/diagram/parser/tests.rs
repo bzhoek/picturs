@@ -11,7 +11,7 @@ use skia_safe::{AlphaType, Color, ColorType, Data, Image, ImageInfo, Point,Rect,
 use crate::diagram::attributes::ClosedAttributes;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::create_diagram;
-use crate::diagram::index::Index;
+use crate::diagram::index::{Index, ShapeName};
 use crate::diagram::parser::{Diagram, DiagramParser, Rule};
 use crate::diagram::renderer::Renderer;
 use crate::diagram::types::{Config, Displacement, Edge, Node, Shape, Unit};
@@ -25,7 +25,7 @@ fn should_copy_same_attributes_from_line() {
   let config = Config::default();
   let cursor = Point::new(0., 0.);
   let rectangle = Conversion::pair_for(Rule::rectangle, r#"box.pic1 ht 2in wd 1in "Primary Interrupt Controller""#);
-  Diagram::box_from(&rectangle, &config, &mut index, &cursor);
+  Diagram::closed_from(&rectangle, ShapeName::Box, Shape::Rectangle, &config.rectangle, &config, &mut index, &cursor);
 
   let line = Conversion::pair_for(Rule::line, r#"line from 1/8 pic1.w 1.5in left "Timer" ljust opaque ->"#);
   Diagram::line_from(&line, &config, &mut index, &cursor);

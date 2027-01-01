@@ -170,7 +170,11 @@ Shrinking leaves the dimensions of the bounding box intact, so they are known an
 
 ![Space after every shape](tests/snapshots/spacing-space.png)
 
-Expanding the bounding box gives it more space in its container, and leaves space between itself and the next shape.
+Expanding the bounding box gives it more space in its container, and leaves space between itself and the next shape. `padding` makes a closed shape higher, and a `circle` also wider, with the same space after it. In a `group` it is the space around the content.
+
+![Padding in every shape](tests/snapshots/spacing-padding.png)
+
+The space after a shape is not part of it, so `line from a.e` starts at the outline.
 
 ## Relative placement
 
