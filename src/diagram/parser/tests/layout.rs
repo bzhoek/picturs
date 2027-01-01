@@ -69,8 +69,6 @@ fn location_from_edge() {
       ("10 down from a.s", "n", (54.5, 46.5)),
       ("10 left from a.w", "e", (-9.5, 0.5)),
       ("10px up from a.n","s", (54.5, -45.5)),
-      (".nw 10 right from a.ne", "nw", (118.5, -35.5)),
-      (".nw 10 right 20 down from a.ne", "nw", (118.5, -15.5)),
       ("10 right last box","w", (118.5, 0.5)),
       ("10 right", "w", (118.5, 0.5)),
       (".c at last box", "c", (54.5, 0.5)),
@@ -80,6 +78,68 @@ fn location_from_edge() {
       assert_eq!(Point::from(point), actual, "{string}");
     }
   }
+}
+
+#[test]
+fn location_from_corner() {
+  for shape in ["box", "cylinder", "file"] {
+    for (location, topleft) in [
+      (".nw 10 right from a.ne", (118.5, -35.5)),
+      (".nw 10 right 20 down from a.ne", (118.5, -15.5)),
+    ] {
+      let string = format!("box.a {shape}.b {location}");
+      let rect = rect_of(&string, "b");
+      assert_eq!(topleft, (rect.left, rect.top), "{string}");
+    }
+  }
+}
+
+#[test]
+fn location_keeps_edge_of_last_shape() {
+  for (location, equal) in [
+    ("10 right last box.ne", "10 right from a.ne"),
+    ("10 right from box.ne", "10 right from a.ne"),
+    (".nw 10 right 20 down last box.s", ".nw 10 right 20 down from a.s"),
+    ("10 down last 1/4 box.s", "10 down from 1/4 a.s"),
+    ("10 right last box.c", "10 right from a.c"),
+    ("10 right last box", "10 right from a.e"),
+    ("10 down from box", "10 down from a.s"),
+  ] {
+    let string = format!("box.a circle.b {location}");
+    assert_eq!(rect_of(&format!("box.a circle.b {equal}"), "b"), rect_of(&string, "b"), "{string}");
+  }
+}
+
+#[test]
+fn corners_of_round_shapes_are_on_outline() {
+  let corner = 36. * std::f32::consts::FRAC_1_SQRT_2;
+  for (shape, edge, point) in [
+    ("circle.a", "n", (36., -36.)),
+    ("circle.a", "e", (72., 0.)),
+    ("circle.a", "c", (36., 0.)),
+    ("circle.a", "ne", (36. + corner, -corner)),
+    ("circle.a", "sw", (36. - corner, corner)),
+    ("circle.a", "45", (36. + corner, -corner)),
+    ("ellipse.a", "se", (54. + corner * 1.5, corner)),
+    ("oval.a", "n", (72., -36.)),
+    ("oval.a", "e", (144., 0.)),
+    ("oval.a", "c", (72., 0.)),
+    ("oval.a", "ne", (108. + corner, -corner)),
+    ("oval.a", "sw", (36. - corner, corner)),
+    ("oval.a wd 72", "ne", (36. + corner, -corner)),
+    ("box.a", "ne", (108., -36.)),
+  ] {
+    let string = format!("{shape} line from a.{edge} 10 down");
+    let start = Point::from(points_of(&string)[0]);
+    assert!((Point::from(point) + Point::new(0.5, 0.5) - start).length() < 0.01, "{string}: {start:?}");
+  }
+
+  // A quarter along the top of an oval is still on the straight part
+  assert_eq!((36.5, -35.5), points_of("oval.a line from 1/4 a.n 10 up")[0]);
+
+  let rect = rect_of("box.a circle.b .nw at from a.se", "b");
+  let inset = 36. - corner;
+  assert!((Point::new(108.5 - inset, 36.5 - inset) - Point::new(rect.left, rect.top)).length() < 0.01, "{rect:?}");
 }
 
 #[test]

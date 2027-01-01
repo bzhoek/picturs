@@ -122,6 +122,36 @@ mod tests {
   }
 
   #[test]
+  fn outline_edges() {
+    let string = r#"
+      circle.a
+      ellipse.b 1in right from a.e
+      oval.c 1in right from b.e
+      diamond.d 1in right from c.e
+      dot at a.ne color blue rad 4pt
+      dot at a.se same
+      dot at a.sw same
+      dot at a.nw same
+      dot at b.ne same
+      dot at b.se same
+      dot at b.sw same
+      dot at b.nw same
+      dot at c.ne same
+      dot at c.se same
+      dot at c.sw same
+      dot at c.nw same
+      dot at d.ne same
+      dot at d.se same
+      dot at d.sw same
+      dot at d.nw same
+      arrow from a.ne to b.nw
+      arrow from b.se to c.sw
+      arrow from c.ne to d.nw
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn place_center_at_edge() {
     let string = r#"
       box.m1 wd 2in ht 1in

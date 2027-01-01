@@ -204,7 +204,11 @@ The four directions indicate the midpoints on a block object, named `up`, `down`
 
 ![Degree angles](tests/snapshots/edges-all_edges.png)
 
-The edges of a `diamond` are on its outline, so `ne` is the middle of the side at the top right:
+The edges of a `circle`, `ellipse`, `oval` and `diamond` are on their outline:
+
+![Edges on the outline](tests/snapshots/edges-outline_edges.png)
+
+For a `diamond`, `ne` is the middle of the side at the top right:
 
 ![Diamonds](tests/snapshots/diagram-diamonds.png)
 
