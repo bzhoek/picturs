@@ -15,8 +15,20 @@ pub(crate) fn check_statement(pair: &Pair<Rule>, index: &Index) -> Result<(), Pa
       .map_or(Ok(()), |attributes| check_inner(&attributes, index)),
     Rule::text if Rules::dig_rule(pair, Rule::string).is_none() => Err(error_at(pair, "text needs a string".into())),
     Rule::path => check_path(pair).and_then(|_| check_inner(pair, index)),
+    Rule::diamond | Rule::ellipse | Rule::oval | Rule::closed_config => check_radius(pair).and_then(|_| check_inner(pair, index)),
     _ => check_inner(pair, index)
   }
+}
+
+fn check_radius(pair: &Pair<Rule>) -> Result<(), ParseError> {
+  let configured = Rules::find_rule(pair, Rule::closed_shapes);
+  let name = match (pair.as_rule(), configured.as_ref().map(|shape| shape.as_str())) {
+    (Rule::diamond, _) | (_, Some("diamond")) => "a diamond",
+    (Rule::ellipse, _) | (_, Some("ellipse")) => "an ellipse",
+    (Rule::oval, _) | (_, Some("oval")) => "an oval",
+    _ => return Ok(())
+  };
+  Rules::dig_rule(pair, Rule::radius).map_or(Ok(()), |radius| Err(error_at(&radius, format!("{name} has no radius"))))
 }
 
 fn check_path(pair: &Pair<Rule>) -> Result<(), ParseError> {

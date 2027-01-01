@@ -209,7 +209,10 @@ fn set_changes_the_defaults_of_one_shape() {
   }).collect::<Vec<_>>();
   let all = shapes.join(" ");
   for shape in shapes {
-    for attributes in ["wd 2cm ht 3cm", "rad 10 pd 4", "color red dashed", "fill red", "text #123456", "thick", "invisible fill blue"] {
+    for attributes in ["wd 2cm ht 3cm", "rad 10", "pd 4", "sp 8", "color red dashed", "fill red", "text #123456", "thick", "invisible fill blue"] {
+      if attributes.starts_with("rad") && ["diamond", "ellipse", "oval"].contains(&shape) {
+        continue;
+      }
       let written = all.replace(shape, &format!("{shape} {attributes}"));
       let configured = format!("set {shape} {attributes} {all}");
       assert_eq!(drawn(&written), drawn(&configured), "{configured}");
@@ -350,7 +353,12 @@ fn errors_have_line_and_column() {
     ("line color nope", (1, 12), "unknown color 'nope'"),
     ("set box color nope", (1, 15), "unknown color 'nope'"),
     ("set oval fill nope", (1, 15), "unknown color 'nope'"),
-    ("path 1cm right 1cm down fill red", (1, 25), "fill needs a path with close"),
+    ("diamond rad 4", (1, 9), "a diamond has no radius"),
+    ("ellipse \"a\" radius 4pt", (1, 13), "an ellipse has no radius"),
+    ("group { oval.a wd 10 rd 4 }", (1, 22), "an oval has no radius"),
+    ("set box rad 4 set oval ht 20 rad 4", (1, 30), "an oval has no radius"),
+    ("set diamond rad 4", (1, 13), "a diamond has no radius"),
+    ("path 1cm right 1cm down fill red", (1, 25),"fill needs a path with close"),
     ("path 1cm right close", (1, 16), "close needs at least 3 points"),
     ("path 1cm right 1cm down close ->", (1, 31), "a path with close has no ends"),
     ("path 1cm right 1cm down close fill nope", (1, 36), "unknown color 'nope'"),

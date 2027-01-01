@@ -267,6 +267,8 @@ The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/
 | arrow     | 0.5" long                                      |
 | move      | 0.5" long                                      |
 
+A `diamond`, `ellipse` and `oval` have no `radius`, so there it is an error.
+
 `set` changes the defaults of a closed shape for the statements after it. It accepts `width`, `height`, `radius`, `padding`, `space`, `color`, `fill`, `text`, a thickness, `dashed` and `dotted`. A `circle` takes its size from `height`, otherwise `width`, otherwise `radius`.
 
 `set line` changes the `length`, `color`, thickness and style of every `line`, `sline`, `arrow`, `arc` and `path`. `set arrow` only changes arrows:
