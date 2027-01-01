@@ -82,15 +82,19 @@ fn location_from_edge() {
 
 #[test]
 fn location_from_corner() {
-  for shape in ["box", "cylinder", "file"] {
-    for (location, topleft) in [
-      (".nw 10 right from a.ne", (118.5, -35.5)),
-      (".nw 10 right 20 down from a.ne", (118.5, -15.5)),
-    ] {
-      let string = format!("box.a {shape}.b {location}");
-      let rect = rect_of(&string, "b");
-      assert_eq!(topleft, (rect.left, rect.top), "{string}");
-    }
+  let inset = 20. * (1. - std::f32::consts::FRAC_1_SQRT_2);
+  for (shape, location, topleft) in [
+    ("box.b", ".nw 10 right from a.ne", (118.5, -35.5)),
+    ("box.b", ".nw 10 right 20 down from a.ne", (118.5, -15.5)),
+    ("file.b", ".nw 10 right from a.ne", (118.5, -35.5)),
+    ("file.b", ".ne at from a.ne", (47.5, -46.5)),
+    ("cylinder.b rad 10", ".nw 10 right from a.ne", (118.5, -45.5)),
+    ("box.b rad 20", ".nw 10 right from a.ne", (118.5 - inset, -35.5 - inset)),
+    ("group.b rad 20", ".nw 10 right from a.ne { box }", (118.5 - inset, -35.5 - inset)),
+  ] {
+    let string = format!("box.a {shape} {location}");
+    let rect = rect_of(&string, "b");
+    assert!((Point::from(topleft) - Point::new(rect.left, rect.top)).length() < 0.01, "{string}: {rect:?}");
   }
 }
 
@@ -111,9 +115,25 @@ fn location_keeps_edge_of_last_shape() {
 }
 
 #[test]
-fn corners_of_round_shapes_are_on_outline() {
+fn corners_are_on_outline() {
   let corner = 36. * std::f32::consts::FRAC_1_SQRT_2;
+  let inset = 20. * (1. - std::f32::consts::FRAC_1_SQRT_2);
   for (shape, edge, point) in [
+    ("box.a rad 20", "n", (54., -36.)),
+    ("box.a rad 20", "ne", (108. - inset, -36. + inset)),
+    ("box.a rad 20", "sw", (inset, 36. - inset)),
+    ("box.a rad 100", "ne", (72. + corner, -corner)),
+    ("box.a rad 20 invisible", "c", (54., 0.)),
+    ("group.a rad 20 { box }", "ne", (108. - inset, -36. + inset)),
+    ("cylinder.a rad 10", "n", (54., -36.)),
+    ("cylinder.a rad 10", "e", (108., 0.)),
+    ("cylinder.a rad 10", "ne", (108., -26.)),
+    ("cylinder.a rad 10", "sw", (0., 26.)),
+    ("cylinder.a rad 100", "ne", (108., 0.)),
+    ("file.a", "n", (36., -54.)),
+    ("file.a", "ne", (61., -43.)),
+    ("file.a", "nw", (0., -54.)),
+    ("file.a", "se", (72., 54.)),
     ("circle.a", "n", (36., -36.)),
     ("circle.a", "e", (72., 0.)),
     ("circle.a", "c", (36., 0.)),

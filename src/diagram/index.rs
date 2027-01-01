@@ -4,7 +4,7 @@ use log::error;
 use skia_safe::{Point, Rect, Size};
 
 use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
-use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge};
+use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge, Radius};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ShapeName {
@@ -41,8 +41,11 @@ impl ShapeName {
   }
 
   /// The corners around these shapes are not on their outline
-  pub(crate) fn outline_edge(&self, edge: &Edge, size: Size) -> Edge {
+  pub(crate) fn outline_edge(&self, edge: &Edge, size: Size, radius: Radius) -> Edge {
     match self {
+      ShapeName::Box | ShapeName::Group => edge.on_rounded(size, radius),
+      ShapeName::Cylinder => edge.on_cylinder(size, radius),
+      ShapeName::File => edge.on_file(size, radius),
       ShapeName::Circle | ShapeName::Ellipse => edge.on_ellipse(),
       ShapeName::Diamond => edge.on_diamond(),
       ShapeName::Oval => edge.on_oval(size),
@@ -57,9 +60,23 @@ impl From<&str> for ShapeName {
   }
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct IndexedShape {
+  name: ShapeName,
+  id: Option<String>,
+  rect: Rect,
+  radius: Radius,
+}
+
+impl IndexedShape {
+  fn outline_edge(&self, edge: &Edge) -> Edge {
+    self.name.outline_edge(edge, self.rect.size(), self.radius)
+  }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Index<'i> {
-  shapes: Vec<(ShapeName, Option<String>, Rect)>,
+  shapes: Vec<IndexedShape>,
   open: Vec<(ShapeName, OpenAttributes<'i>)>,
   closed: Vec<(ShapeName, ClosedAttributes<'i>)>,
 }
@@ -72,12 +89,15 @@ impl<'a> Index<'a> {
 
   pub(crate) fn add_closed(&mut self, name: ShapeName, attrs: &ClosedAttributes<'a>, rect: Rect) {
     self.closed.push((name.clone(), attrs.clone()));
-    self.insert_shape(name, attrs.id, rect);
+    self.insert(name, attrs.id, rect, attrs.radius);
   }
 
   pub fn insert_shape(&mut self, name: ShapeName, id: Option<&str>, rect: Rect) {
-    let id = id.map(|s| s.to_owned());
-    self.shapes.push((name, id, rect));
+    self.insert(name, id, rect, 0.);
+  }
+
+  fn insert(&mut self, name: ShapeName, id: Option<&str>, rect: Rect, radius: Radius) {
+    self.shapes.push(IndexedShape { name, id: id.map(str::to_owned), rect, radius });
   }
 
   pub(crate) fn last_open(&self, name: &ShapeName) -> Option<&OpenAttributes<'a>> {
@@ -103,24 +123,20 @@ impl<'a> Index<'a> {
   }
 
   fn offset_index(&self, object: &ObjectEdge, movements: &[Displacement]) -> Option<Rect> {
-    self.find_object(&object.id).map(|(name, rect)| {
-      Self::offset_from_rect(rect, &name.outline_edge(&object.edge, rect.size()),movements)
+    self.find_object(&object.id).map(|shape| {
+      Self::offset_from_rect(&shape.rect, &shape.outline_edge(&object.edge), movements)
     })
   }
 
   /// Find a shape by id, or the last one of a type
-  pub(crate) fn find_object(&self, name: &str) -> Option<(&ShapeName, &Rect)> {
+  pub(crate) fn find_object(&self, name: &str) -> Option<&IndexedShape> {
     if name == "#last" {
-      return self.shapes.last().map(|(shape, _id, rect)| (shape, rect));
+      return self.shapes.last();
     }
     match ShapeName::some(name) {
-      Some(shape) => self.last(shape).map(|(shape, _id, rect)| (shape, rect)),
+      Some(name) => self.shapes.iter().rfind(|shape| shape.name == name),
       None => self.find_id(name)
     }
-  }
-
-  fn last(&self, shape: ShapeName) -> Option<&(ShapeName, Option<String>, Rect)> {
-    self.shapes.iter().rfind(|(name, _, _)| shape == *name)
   }
 
   pub fn offset_from_rect(rect: &Rect, edge: &Edge, movements: &[Displacement]) -> Rect {
@@ -139,8 +155,8 @@ impl<'a> Index<'a> {
   pub fn point_index(&self, edge: Option<&ObjectEdge>, movements: &[Displacement]) -> Option<Point> {
     edge.and_then(|edge| {
       self.find_id(&edge.id)
-        .map(|(name, rect)| {
-          Self::point_from_rect(rect, &name.outline_edge(&edge.edge, rect.size()),movements)
+        .map(|shape| {
+          Self::point_from_rect(&shape.rect, &shape.outline_edge(&edge.edge), movements)
         }).or_else(|| {
         error!("{} edge id not found", edge.id);
         None
@@ -227,13 +243,8 @@ impl<'a> Index<'a> {
     self.point_index(Some(edge), &[])
   }
 
-  pub(crate) fn find_id(&self, other: &str) -> Option<(&ShapeName, &Rect)> {
-    self.shapes.iter().find(|(_, id, _)| {
-      if let Some(id) = id {
-        return id.eq(other);
-      }
-      false
-    }).map(|(name, _, rect)| (name, rect))
+  pub(crate) fn find_id(&self, other: &str) -> Option<&IndexedShape> {
+    self.shapes.iter().find(|shape| shape.id.as_deref() == Some(other))
   }
 
   pub fn point_from_rect(rect: &Rect, edge: &Edge, displacements: &[Displacement]) -> Point {

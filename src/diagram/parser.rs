@@ -176,6 +176,7 @@ impl<'i> Diagram<'i> {
     let (_, bounds) = layout(&inset, &mut index.clone())?;
     let measured = Self::group_rect(&bounds, &attrs.title, attrs.padding, config);
     let mut positioned = measured.with_offset(inset - Point::new(bounds.left, bounds.top));
+    Self::move_to_outline(&mut attrs, &ShapeName::Group, positioned.size());
     Self::adjust_topleft(&config.continuation, &mut positioned);
     index.position_rect(&attrs.location, &mut positioned);
     inset.offset(Point::new(positioned.left, positioned.top) - Point::new(measured.left, measured.top));
@@ -211,9 +212,7 @@ impl<'i> Diagram<'i> {
     if name == ShapeName::Circle {
       size.width = size.height;
     }
-    if let Some((edge, ..)) = &mut attrs.location {
-      *edge = name.outline_edge(edge, size);
-    }
+    Self::move_to_outline(&mut attrs, &name, size);
     let mut used = Rect::from_point_and_size(*cursor, size);
 
     Self::adjust_topleft(&config.continuation, &mut used);
@@ -234,6 +233,7 @@ impl<'i> Diagram<'i> {
     });
     let mut inner = Rect::from_point_and_size(*cursor, size);
     inner.bottom += attrs.padding; // for text
+    Self::move_to_outline(&mut attrs, &ShapeName::Box, inner.size());
 
     Self::adjust_topleft(&config.continuation, &mut inner);
     index.position_rect(&attrs.location, &mut inner);
@@ -244,6 +244,13 @@ impl<'i> Diagram<'i> {
     // TODO explain the outer bounds concept with regards to the continuation cursor
     let bounds = Self::adjust_rect(&outer, direction, attrs.padding);
     (bounds, Node::Closed(attrs, inner, paragraph, Shape::Rectangle))
+  }
+
+  /// The edge that a shape is placed by, like `.nw`, has to be on its outline too
+  fn move_to_outline(attrs: &mut ClosedAttributes, name: &ShapeName, size: Size) {
+    if let Some((edge, ..)) = &mut attrs.location {
+      *edge = name.outline_edge(edge, size, attrs.radius);
+    }
   }
 
   fn adjust_rect(rect: &Rect, direction: EdgeDirection, change: f32) -> Rect {
