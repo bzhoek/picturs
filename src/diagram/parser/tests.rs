@@ -233,6 +233,9 @@ fn set_changes_lines() {
     ("set line color red dashed line color blue solid", "line color blue"),
     ("set line color red thick dot", "dot"),
     ("set box fill red text blue box fill green", "box fill green text blue"),
+    ("set line thickness 3px line", "line thick"),
+    ("set box thickness 1.5pt box", "box thick"),
+    ("set unit mm set arrow thickness 1 arrow", "arrow thickest"),
   ] {
     assert_eq!(create_diagram(written).nodes, create_diagram(configured).nodes, "{configured}");
   }
@@ -476,6 +479,19 @@ fn svg_errors() {
   let mut diagram = create_diagram("box");
   let error = diagram.shrink_to_file("/nonexistent/a.svg", None).unwrap_err();
   assert_eq!("cannot write /nonexistent/a.svg", error.to_string());
+}
+
+#[test]
+fn block_comments() {
+  for string in [
+    "/* first */ box \"a\" color red line", "box \"a\" color red line /* last */", "/**/box/***/\"a\"/* * / */color/*x*/red line",
+    "box \"a\" /* over\ntwo lines */ color red\nline", "box \"a\" color red # one /* two\nline", "box \"a\" color red // one */ two\nline",
+  ] {
+    assert_eq!(create_diagram("box \"a\" color red line").nodes, create_diagram(string).nodes, "{string}");
+  }
+  assert_eq!(create_diagram("set unit cm set font 9pt box wd 3").nodes, create_diagram("set /**/ unit cm set /**/ font 9pt box wd 3").nodes);
+  assert_ne!(create_diagram("box \"a /* b */\"").nodes, create_diagram("box \"a\"").nodes);
+  assert!(Diagram::inset((32, 32), (0, 0)).parse_string("box /* no end").is_err());
 }
 
 #[test]

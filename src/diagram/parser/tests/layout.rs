@@ -565,6 +565,20 @@ fn text_has_a_line_for_every_string() {
 }
 
 #[test]
+fn ids_can_have_underscores() {
+  for id in ["my_box", "a_", "a__1", "last_box", "first_box", "box_2"] {
+    for string in [
+      "box.ID box.other box.b at ID", "box.ID box.other box.b 1cm right from ID.e", "box.ID box.other box.b .w 1cm right from 1/4 ID.ne",
+      "box.ID box.other dot.b at ID.s", "box.ID box.other line.b from ID.s to 1/4 other.n", "box.ID box.other path.b from ID.n 1cm up to other.n",
+      "group.ID { box } box.other arrow.b from other to ID.s", "box.ID box.b 1cm down from ID",
+    ] {
+      let with_id = create_diagram(&string.replace("ID", id)).bounds;
+      assert_eq!(create_diagram(&string.replace("ID", "a")).bounds, with_id, "{string} {id}");
+    }
+  }
+}
+
+#[test]
 fn same_repeats_size() {
   for shape in ["box", "cylinder", "diamond", "ellipse", "file", "oval"] {
     let string = format!("{shape} wd 100 ht 60 {shape}.b same");

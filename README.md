@@ -39,6 +39,17 @@ Open and closed shaped share many attributes, but some only apply to one type:
 | height    | target    |
 | padding   | arrows    |
 
+An `id` starts with a letter, followed by letters, digits and underscores: `box.my_box`.
+
+`#` and `//` start a comment that runs to the end of the line, after a complete statement. `/* */` can be anywhere, except inside a name, a number or a string:
+
+```pic
+# Two connected shapes
+box "A" /* color red */ thick
+arrow
+box "B" // the last one
+```
+
 ### Connections
 
 `line`, `sline`, `arrow` and `arc` go `from` one shape `to` another. `end` means the same as `to`:
@@ -262,7 +273,7 @@ box "Wraps in the given width" wd 1in fit
 
 ![Shapes that fit their text](tests/snapshots/units-shapes_fit.png)
 
-Lines are 2 pixels thick, `thin` is 1 pixel, `thick` 3, `thicker` 4 and `thickest` 6. These are whole pixels to keep the edges sharp. Arrowheads grow with the thickness of the line.
+Lines are 2 pixels thick, `thin` is 1 pixel, `thick` 3, `thicker` 4 and `thickest` 6. `thickness` takes a size, like `thickness 5px` or `thickness 1mm`, and rounds it to whole pixels to keep the edges sharp. Arrowheads grow with the thickness of the line.
 
 ### Colors
 

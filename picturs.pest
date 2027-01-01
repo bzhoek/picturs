@@ -1,5 +1,7 @@
 WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
 // WHITESPACE = { ( " "* ~ "\\" ~ NEWLINE ~ " "* ) }
+// pest allows this wherever whitespace is allowed. `#` cannot be here too, because it also starts a color
+COMMENT = _{ "/*" ~ (!"*/" ~ ANY)* ~ "*/" }
 picture = _{ SOI ~ configuration* ~ statements* ~ EOI }
 configuration = _{ grid | canvas }
 grid = { "grid" }
@@ -19,8 +21,8 @@ continue_prefix = _{ "continue" ~ "from"? }
 continue_direction = { "right-top" | "down-left" }
 
 // config
-unit_config = { "set unit" ~ unit }
-font_config = { "set font" ~ string? ~ size? }
+unit_config = { "set" ~ "unit" ~ unit }
+font_config = { "set" ~ "font" ~ string? ~ size? }
 closed_config = { "set" ~ closed_shapes ~ (padding | width| height | radius | space | stroke | fill | text_color | thickness | effect )* }
 closed_shapes = { "box" | "circle" | "cylinder" | "diamond" | "ellipse" | "file" | "group" | "oval" }
 line_config = { "set" ~ open_shapes ~ (length | stroke | thickness | effect)* }
@@ -92,7 +94,8 @@ fit = { "fit" }
 
 // common
 identified = ${ "." ~ id }
-id = @{ ASCII_ALPHA ~ ASCII_ALPHANUMERIC* }
+id = @{ ASCII_ALPHA ~ id_char* }
+id_char = _{ ASCII_ALPHANUMERIC | "_" }
 
 size = { size_ }
 size_ = _{ number ~ unit? }
@@ -111,11 +114,11 @@ last_object = { "last" ~ fraction? ~ !nth_shape ~ object_edge }
 from_object = { "from" ~ object_fraction }
 nth_object = { &(fraction? ~ nth_shape) ~ object_fraction }
 last_shape_object = { &(fraction? ~ last_shape) ~ object_fraction }
-last_shape = @{ "last" ~ !ASCII_ALPHANUMERIC }
+last_shape = @{ "last" ~ !id_char }
 
 same = { "same" }
 route = { "route" }
-thickness = { "invisible" | "invis" | "nostroke" | "thin" | "normal" | "thicker" | "thickest" | "thick" }
+thickness = { "thickness" ~ size_ | "invisible" | "invis" | "nostroke" | "thin" | "normal" | "thicker" | "thickest" | "thick" }
 effect = { "dotted" | "dashed" | "solid" }
 
 flow_to = { "flow" ~ size_ }
@@ -130,7 +133,7 @@ dot_attribute = _{ source | stroke | radius | same | caption }
 
 object_edge = ${ (nth_shape | id) ~ edge_point? }
 // on one line, because `first` and `last` can also be an id at the end of a statement, with a `box` on the next line
-nth_shape = @{ (ordinal ~ blank ~ "last" | ordinal | "last") ~ blank ~ shape_type ~ !ASCII_ALPHANUMERIC }
+nth_shape = @{ (ordinal ~ blank ~ "last" | ordinal | "last") ~ blank ~ shape_type ~ !id_char }
 blank = _{ (" " | "\t")+ }
 ordinal = _{ "first" | ASCII_DIGIT+ ~ ("st" | "nd" | "rd" | "th") }
 shape_type = _{ "arc" | "box" | "group" | "ellipse" | "cylinder" | "circle" | "diamond" | "file" | "text" | "oval" | "line" | "arrow" | "dot" | "path" }

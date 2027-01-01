@@ -45,14 +45,16 @@ mod thickness {
 
   #[test]
   fn whole_pixels() {
-    for (string, expected) in [("invisible", 0.), ("thin", 1.), ("normal", 2.), ("thick", 3.), ("thicker", 4.), ("thickest", 6.)] {
+    for (string, expected) in [("invisible", 0.), ("thin", 1.), ("normal", 2.), ("thick", 3.), ("thicker", 4.), ("thickest", 6.),
+      ("thickness 5px", 5.), ("thickness 1.5pt", 3.), ("thickness 0.02in", 3.), ("thickness 2u", 4.), ("thickness 4", 4.),
+      ("thickness 0.1px", 1.), ("thickness 0", 0.)] {
       assert_eq!(expected, subject(string), "{string}");
     }
   }
 
   fn subject(string: &str) -> f32 {
     let pair = Conversion::pair_for(Rule::thickness, string);
-    Conversion::thickness_from(pair)
+    Conversion::thickness_from(pair, &Default::default())
   }
 }
 
