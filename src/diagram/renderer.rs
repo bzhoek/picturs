@@ -55,7 +55,10 @@ impl Renderer {
             canvas.fill_with(*fill);
             canvas.rectangle(&Self::align_rect(used, *thickness), *radius);
           }
+          // `set font` in a group ends with the group
+          let font = canvas.font.clone();
           Self::render_to_canvas(canvas, nodes);
+          canvas.font = font;
 
           canvas.fill_with(*text);
           Self::render_title(canvas, used, title);

@@ -229,6 +229,15 @@ mod tests {
   }
 
   #[test]
+  fn font_in_group() {
+    let string = r#"
+      group "Title" color black { set font 16pt box "B" }
+      box "after the group"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn group_background() {
     let string = r#"
       set group pd 12 rad 8
