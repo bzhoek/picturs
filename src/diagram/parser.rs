@@ -200,10 +200,16 @@ impl<'i> Diagram<'i> {
 
   fn closed_from<'a>(pair: &Pair<'a, Rule>, name: ShapeName, shape: Shape, defaults: &ShapeConfig, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
     let mut attrs = ClosedAttributes::from(pair, config, defaults);
-    // With `fit` the width is for the text, and the circle goes around it
-    if name == ShapeName::Circle && !attrs.fit {
-      attrs.height = attrs.height.or(attrs.width);
-      attrs.width = attrs.height;
+    if name == ShapeName::Circle {
+      let radius = std::mem::take(&mut attrs.radius);
+      let diameter = Some(radius * 2.).filter(|diameter| *diameter > 0.);
+      // With `fit` the width is for the text, and the circle goes around it
+      if attrs.fit {
+        attrs.height = attrs.height.or(diameter);
+      } else {
+        attrs.height = attrs.height.or(attrs.width).or(diameter);
+        attrs.width = attrs.height;
+      }
     }
     attrs.copy_same(index.last_closed(&name));
 
@@ -480,7 +486,8 @@ impl<'i> Diagram<'i> {
     };
 
     let unit = &config.unit;
-    let has_height = inner.clone().any(|pair| pair.as_rule() == Rule::height);
+    let has = |rule| inner.clone().any(|pair| pair.as_rule() == rule);
+    let (has_width, has_height) = (has(Rule::width), has(Rule::height));
     inner.for_each(|pair| {
       match pair.as_rule() {
         Rule::stroke => shape.stroke = Conversion::color_from(pair).unwrap_or(shape.stroke),
@@ -496,7 +503,14 @@ impl<'i> Diagram<'i> {
       }
     });
     if name == "circle" {
-      let diameter = if has_height { shape.height } else { shape.width };
+      // The radius is not kept, because every circle after it would seem to have its own
+      let radius = std::mem::take(&mut shape.radius);
+      let diameter = match (has_height, has_width) {
+        (true, _) => shape.height,
+        (_, true) => shape.width,
+        _ if radius > 0. => radius * 2.,
+        _ => shape.height
+      };
       (shape.width, shape.height) = (diameter, diameter);
     }
   }

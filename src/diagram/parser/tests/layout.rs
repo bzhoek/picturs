@@ -166,6 +166,17 @@ fn diameter_of_circle() {
     ("set circle ht 60 set circle wd 100 circle.a", 100.),
     ("set circle ht 60 set circle dashed circle.a", 60.),
     ("set circle ht 60 circle.a wd 100", 100.),
+    ("circle.a rad 50", 100.),
+    ("circle.a rad 50 ht 60", 60.),
+    ("circle.a wd 60 rad 50", 60.),
+    ("circle rad 50 circle.a same", 100.),
+    ("circle ht 60 circle.a rad 50 same", 100.),
+    ("circle.a \"a\" rad 50 fit", 100.),
+    ("set circle rad 50 circle.a", 100.),
+    ("set circle rad 50 wd 60 circle.a", 60.),
+    ("set circle rad 50 set circle dashed circle.a", 100.),
+    ("set circle rad 50 circle.a ht 60", 60.),
+    ("circle wd 60 set circle rad 50 circle.a same", 60.),
     ("circle.a wd 200 \"aaa bbb ccc ddd\"", 200.),
   ] {
     let size = rect_of(string, "a").size();
