@@ -39,6 +39,8 @@ Open and closed shaped share many attributes, but some only apply to one type:
 | height    | target    |
 | padding   | arrows    |
 
+An `id` starts with a letter, followed by letters, digits and underscores: `box.my_box`.
+
 `#` and `//` start a comment that runs to the end of the line, after a complete statement. `/* */` can be anywhere, except inside a name, a number or a string:
 
 ```pic

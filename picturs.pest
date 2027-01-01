@@ -94,7 +94,8 @@ fit = { "fit" }
 
 // common
 identified = ${ "." ~ id }
-id = @{ ASCII_ALPHA ~ ASCII_ALPHANUMERIC* }
+id = @{ ASCII_ALPHA ~ id_char* }
+id_char = _{ ASCII_ALPHANUMERIC | "_" }
 
 size = { size_ }
 size_ = _{ number ~ unit? }
@@ -113,7 +114,7 @@ last_object = { "last" ~ fraction? ~ !nth_shape ~ object_edge }
 from_object = { "from" ~ object_fraction }
 nth_object = { &(fraction? ~ nth_shape) ~ object_fraction }
 last_shape_object = { &(fraction? ~ last_shape) ~ object_fraction }
-last_shape = @{ "last" ~ !ASCII_ALPHANUMERIC }
+last_shape = @{ "last" ~ !id_char }
 
 same = { "same" }
 route = { "route" }
@@ -132,7 +133,7 @@ dot_attribute = _{ source | stroke | radius | same | caption }
 
 object_edge = ${ (nth_shape | id) ~ edge_point? }
 // on one line, because `first` and `last` can also be an id at the end of a statement, with a `box` on the next line
-nth_shape = @{ (ordinal ~ blank ~ "last" | ordinal | "last") ~ blank ~ shape_type ~ !ASCII_ALPHANUMERIC }
+nth_shape = @{ (ordinal ~ blank ~ "last" | ordinal | "last") ~ blank ~ shape_type ~ !id_char }
 blank = _{ (" " | "\t")+ }
 ordinal = _{ "first" | ASCII_DIGIT+ ~ ("st" | "nd" | "rd" | "th") }
 shape_type = _{ "arc" | "box" | "group" | "ellipse" | "cylinder" | "circle" | "diamond" | "file" | "text" | "oval" | "line" | "arrow" | "dot" | "path" }
