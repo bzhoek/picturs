@@ -146,6 +146,7 @@ The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/
 | cylinder  | 0.75" wide by 0.5" high, 0.075" radius         |
 | ellipse   | 0.75" wide by 0.5" high                        |
 | oval      | 1" wide by 0.5" high                           |
+| diamond   | 1" wide by 0.75" high                          |
 | file      | 0.5" wide by 0.75" high, 0.15" fold (`radius`) |
 | circle    | 0.5" diameter                                  |
 | arc       | 0.25" radius                                   |
@@ -201,6 +202,10 @@ In combination with the block `id`, they indicate exact positions on the block's
 The four directions indicate the midpoints on a block object, named `up`, `down`, `left`, and `right`. Compass points also add positions for the corners `nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, and `w`.
 
 ![Degree angles](tests/snapshots/edges-all_edges.png)
+
+The edges of a `diamond` are on its outline, so `ne` is the middle of the side at the top right:
+
+![Diamonds](tests/snapshots/diagram-diamonds.png)
 
 Clock hours give you 12 positions on the edge of a block, and might be more natural. The `:` suffix is used to distinguish them from degree angles. Degree angles divide the edge in 360 parts, with 0 pointing up.
 

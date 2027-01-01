@@ -8,7 +8,7 @@ sized = { number ~ "x" ~ number ~ unit? }
 
 statements = _{ comment | group | shape | font_config | unit_config | closed_config | line_config | continue_from | continuation | flow_to | move_to }
 comment = @{ ("#" | "//") ~ (!NEWLINE ~ ANY)* }
-shape = _{ dot | arc | arrow | line | sline | rectangle | file | circle | ellipse | cylinder | oval | text | path }
+shape = _{ dot | arc | arrow | line | sline | rectangle | file | circle | ellipse | cylinder | oval | diamond | text | path }
 
 // TODO check if top is the same as right-top
 flow_cmd = _{ "flow"? ~ continuation }
@@ -33,6 +33,7 @@ circle = { "circle" ~ identified? ~ closed_attributes }
 ellipse = { "ellipse" ~ identified? ~ closed_attributes }
 cylinder = { "cylinder" ~ identified? ~ closed_attributes }
 oval = { "oval" ~ identified? ~ closed_attributes }
+diamond = { "diamond" ~ identified? ~ closed_attributes }
 
 closed_attributes = { closed_attribute* }
 closed_attribute = _{ string | stroke | fill | width | height | padding | radius | space | location | endings | text_color | flow_cmd | same | thickness | effect | fit }

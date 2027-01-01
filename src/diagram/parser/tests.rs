@@ -69,7 +69,7 @@ fn parse_multiple_directions() {
 
 #[test]
 fn line_starts_at_closed_shape_in_shifted_group() {
-  for shape in ["box", "circle", "cylinder", "ellipse", "file", "oval", "text"] {
+  for shape in ["box", "circle", "cylinder", "diamond", "ellipse", "file", "oval", "text"] {
     let string = format!(r#"
       box "First"
       group {{
@@ -379,7 +379,7 @@ fn straight_edges_are_sharp() {
 
 #[test]
 fn invisible_has_no_border() {
-  for shape in ["box", "circle", "cylinder", "ellipse", "file", "oval"] {
+  for shape in ["box", "circle", "cylinder", "diamond", "ellipse", "file", "oval"] {
     let svg = svg_of(&format!("{shape} invisible fill lgray"), &format!("invisible-{shape}.svg"));
     assert!(svg.contains("fill=\"#E9ECEF\""), "{svg}");
     assert!(!svg.contains("stroke="), "{svg}");

@@ -14,6 +14,7 @@ pub enum ShapeName {
   Circle,
   Ellipse,
   Cylinder,
+  Diamond,
   Text,
   Oval,
   File,
@@ -32,9 +33,18 @@ impl ShapeName {
       "ellipse" => Some(ShapeName::Ellipse),
       "cylinder" => Some(ShapeName::Cylinder),
       "circle" => Some(ShapeName::Circle),
+      "diamond" => Some(ShapeName::Diamond),
       "text" => Some(ShapeName::Text),
       "oval" => Some(ShapeName::Oval),
       _ => None
+    }
+  }
+
+  /// The corners around a diamond are not on its outline
+  pub(crate) fn outline_edge(&self, edge: &Edge) -> Edge {
+    match self {
+      ShapeName::Diamond => edge.on_diamond(),
+      _ => edge.clone()
     }
   }
 }
@@ -91,18 +101,18 @@ impl<'a> Index<'a> {
   }
 
   fn offset_index(&self, object: &ObjectEdge, movements: &[Displacement]) -> Option<Rect> {
-    self.find_object(&object.id).map(|rect| {
-      Self::offset_from_rect(rect, &object.edge, movements)
+    self.find_object(&object.id).map(|(name, rect)| {
+      Self::offset_from_rect(rect, &name.outline_edge(&object.edge), movements)
     })
   }
 
   /// Find a shape by id, or the last one of a type
-  pub(crate) fn find_object(&self, name: &str) -> Option<&Rect> {
+  pub(crate) fn find_object(&self, name: &str) -> Option<(&ShapeName, &Rect)> {
     if name == "#last" {
-      return self.shapes.last().map(|(_shape, _id, rect)| rect);
+      return self.shapes.last().map(|(shape, _id, rect)| (shape, rect));
     }
     match ShapeName::some(name) {
-      Some(shape) => self.last(shape).map(|(_shape, _id, rect)| rect),
+      Some(shape) => self.last(shape).map(|(shape, _id, rect)| (shape, rect)),
       None => self.find_id(name)
     }
   }
@@ -127,8 +137,8 @@ impl<'a> Index<'a> {
   pub fn point_index(&self, edge: Option<&ObjectEdge>, movements: &[Displacement]) -> Option<Point> {
     edge.and_then(|edge| {
       self.find_id(&edge.id)
-        .map(|rect| {
-          Self::point_from_rect(rect, &edge.edge, movements)
+        .map(|(name, rect)| {
+          Self::point_from_rect(rect, &name.outline_edge(&edge.edge), movements)
         }).or_else(|| {
         error!("{} edge id not found", edge.id);
         None
@@ -212,19 +222,16 @@ impl<'a> Index<'a> {
   }
 
   pub fn point_from(&self, edge: &ObjectEdge) -> Option<Point> {
-    let rect = self.find_id(&edge.id);
-    rect.map(|rect| {
-      Self::point_from_rect(rect, &edge.edge, &[])
-    })
+    self.point_index(Some(edge), &[])
   }
 
-  pub(crate) fn find_id(&self, other: &str) -> Option<&Rect> {
+  pub(crate) fn find_id(&self, other: &str) -> Option<(&ShapeName, &Rect)> {
     self.shapes.iter().find(|(_, id, _)| {
       if let Some(id) = id {
         return id.eq(other);
       }
       false
-    }).map(|(_, _, rect)| rect)
+    }).map(|(name, _, rect)| (name, rect))
   }
 
   pub fn point_from_rect(rect: &Rect, edge: &Edge, displacements: &[Displacement]) -> Point {
