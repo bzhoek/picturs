@@ -466,6 +466,28 @@ impl Edge {
     Self { direction: self.direction, x: self.x / distance, y: self.y / distance }
   }
 
+  pub(crate) fn on_ellipse(&self) -> Self {
+    let distance = self.x.hypot(self.y) * 2.;
+    if distance == 0. {
+      return self.clone();
+    }
+    Self { direction: self.direction, x: self.x / distance, y: self.y / distance }
+  }
+
+  /// Only the round ends differ from the rectangle, so this looks from the center of the nearest end
+  pub(crate) fn on_oval(&self, size: Size) -> Self {
+    let radius = size.width.min(size.height) / 2.;
+    let (x, y) = (size.width / 2. - radius, size.height / 2. - radius);
+    let point = Point::new(self.x * size.width, self.y * size.height);
+    let center = Point::new(point.x.clamp(-x, x), point.y.clamp(-y, y));
+    let distance = (point - center).length();
+    if distance == 0. {
+      return self.clone();
+    }
+    let point = center + (point - center) * (radius / distance);
+    Self { direction: self.direction, x: point.x / size.width, y: point.y / size.height }
+  }
+
   /// Return the absolute edge point of the `rect`
   pub fn edge_point(&self, rect: &Rect) -> Point {
     let mut point = rect.center();

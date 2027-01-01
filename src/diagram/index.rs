@@ -1,7 +1,7 @@
 use std::ops::Add;
 
 use log::error;
-use skia_safe::{Point, Rect};
+use skia_safe::{Point, Rect, Size};
 
 use crate::diagram::attributes::{ClosedAttributes, OpenAttributes};
 use crate::diagram::types::{Displacement, Edge, Movement, ObjectEdge};
@@ -40,10 +40,12 @@ impl ShapeName {
     }
   }
 
-  /// The corners around a diamond are not on its outline
-  pub(crate) fn outline_edge(&self, edge: &Edge) -> Edge {
+  /// The corners around these shapes are not on their outline
+  pub(crate) fn outline_edge(&self, edge: &Edge, size: Size) -> Edge {
     match self {
+      ShapeName::Circle | ShapeName::Ellipse => edge.on_ellipse(),
       ShapeName::Diamond => edge.on_diamond(),
+      ShapeName::Oval => edge.on_oval(size),
       _ => edge.clone()
     }
   }
@@ -102,7 +104,7 @@ impl<'a> Index<'a> {
 
   fn offset_index(&self, object: &ObjectEdge, movements: &[Displacement]) -> Option<Rect> {
     self.find_object(&object.id).map(|(name, rect)| {
-      Self::offset_from_rect(rect, &name.outline_edge(&object.edge), movements)
+      Self::offset_from_rect(rect, &name.outline_edge(&object.edge, rect.size()),movements)
     })
   }
 
@@ -138,7 +140,7 @@ impl<'a> Index<'a> {
     edge.and_then(|edge| {
       self.find_id(&edge.id)
         .map(|(name, rect)| {
-          Self::point_from_rect(rect, &name.outline_edge(&edge.edge), movements)
+          Self::point_from_rect(rect, &name.outline_edge(&edge.edge, rect.size()),movements)
         }).or_else(|| {
         error!("{} edge id not found", edge.id);
         None

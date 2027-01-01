@@ -200,9 +200,6 @@ impl<'i> Diagram<'i> {
   fn closed_from<'a>(pair: &Pair<'a, Rule>, name: ShapeName, shape: Shape, defaults: &ShapeConfig, config: &Config, index: &mut Index<'a>, cursor: &Point) -> (Rect, Node<'a>) {
     let mut attrs = ClosedAttributes::from(pair, config, defaults);
     attrs.copy_same(index.last_closed(&name));
-    if let Some((edge, ..)) = &mut attrs.location {
-      *edge = name.outline_edge(edge);
-    }
 
     let (paragraph, mut size) = Self::paragraph_fitted(&mut attrs, &shape, config).unwrap_or_else(|| {
       let (title, size) = (attrs.title.as_deref(), attrs.size(defaults));
@@ -213,6 +210,9 @@ impl<'i> Diagram<'i> {
     });
     if name == ShapeName::Circle {
       size.width = size.height;
+    }
+    if let Some((edge, ..)) = &mut attrs.location {
+      *edge = name.outline_edge(edge, size);
     }
     let mut used = Rect::from_point_and_size(*cursor, size);
 
