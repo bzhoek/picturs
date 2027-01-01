@@ -202,6 +202,10 @@ group "Title" pd 8 color black 1cm right from a.e {
 }
 ```
 
+A `group` has no border without `color`. `fill` is its background, and `text` the color of its title:
+
+![Groups with a background](tests/snapshots/diagram-group_background.png)
+
 ### Sizes
 
 The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/doc/userman.md):

@@ -50,11 +50,15 @@ impl Renderer {
       canvas.paint.set_stroke_width(1.0);
 
       match node {
-        Group(ClosedAttributes { radius, title, thickness, effect, stroke, .. }, used, nodes) => {
+        Group(ClosedAttributes { radius, title, thickness, effect, stroke, fill, text, .. }, used, nodes) => {
+          if fill.a() > 0 {
+            canvas.fill_with(*fill);
+            canvas.rectangle(&Self::align_rect(used, *thickness), *radius);
+          }
           Self::render_to_canvas(canvas, nodes);
 
           if let Some(title) = title {
-            canvas.fill_with(Color::BLACK);
+            canvas.fill_with(*text);
             let inset = used.with_inset((TEXT_PADDING, TEXT_PADDING));
             let origin = (inset.left, inset.bottom - fonts::line_height(&canvas.font));
             canvas.draw_paragraph(title, origin, inset.width());
