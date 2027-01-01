@@ -34,6 +34,7 @@ impl ShapeName {
       "cylinder" => Some(ShapeName::Cylinder),
       "circle" => Some(ShapeName::Circle),
       "diamond" => Some(ShapeName::Diamond),
+      "file" => Some(ShapeName::File),
       "text" => Some(ShapeName::Text),
       "oval" => Some(ShapeName::Oval),
       _ => None
