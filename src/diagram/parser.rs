@@ -121,8 +121,7 @@ impl<'i> Diagram<'i> {
         None
       }
       Rule::line_config => {
-        let length = Conversion::length_in(&pair, Rule::length, &config.unit).unwrap();
-        config.line = length;
+        Self::config_line(config, pair);
         None
       }
       Rule::continuation => {
@@ -467,6 +466,25 @@ impl<'i> Diagram<'i> {
     })
   }
 
+  /// An arrow is a line too, so `set line` changes both
+  fn config_line(config: &mut Config, pair: Pair<Rule>) {
+    let unit = config.unit;
+    let mut inner = pair.into_inner();
+    let lines = match inner.next().unwrap().as_str() {
+      "arrow" => vec![&mut config.arrow],
+      _ => vec![&mut config.line, &mut config.arrow]
+    };
+    for line in lines {
+      inner.clone().for_each(|pair| match pair.as_rule() {
+        Rule::length => line.length = Conversion::length_from(pair, &unit).pixels(),
+        Rule::stroke => line.stroke = Conversion::color_from(pair).or(line.stroke),
+        Rule::thickness => line.thickness = Conversion::thickness_from(pair),
+        Rule::effect => line.effect = Conversion::effect_from(pair),
+        _ => warn!("Ignored {:?}", pair)
+      });
+    }
+  }
+
   fn config_shape(config: &mut Config, pair: Pair<Rule>) {
     let mut inner = pair.into_inner();
     let name = inner.next().unwrap().as_str();
@@ -489,6 +507,9 @@ impl<'i> Diagram<'i> {
       match pair.as_rule() {
         Rule::stroke => shape.stroke = Conversion::color_from(pair).unwrap_or(shape.stroke),
         Rule::padding => shape.padding = Conversion::length_from(pair, unit).pixels(),
+        Rule::fill => shape.fill = Conversion::fill_from(pair).unwrap_or(shape.fill),
+        Rule::text_color => shape.text = Conversion::color_from(pair).unwrap_or(shape.text),
+        Rule::thickness => shape.thickness = Conversion::thickness_from(pair),
         Rule::effect => shape.effect = Conversion::effect_from(pair),
         Rule::height => shape.height = Conversion::length_from(pair, unit).pixels(),
         Rule::width => shape.width = Conversion::length_from(pair, unit).pixels(),

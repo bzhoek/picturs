@@ -205,16 +205,36 @@ fn set_changes_the_defaults_of_one_shape() {
   let shapes = ["box", "circle", "cylinder", "diamond", "ellipse", "file", "oval"];
   let drawn = |string: &str| create_diagram(string).nodes.iter().map(|node| {
     let Node::Closed(attrs, used, ..) = node else { panic!("Expected Closed") };
-    (*used, attrs.radius, attrs.padding, attrs.stroke, attrs.effect)
+    (*used, attrs.radius, attrs.padding, attrs.stroke, attrs.effect, attrs.fill, attrs.text, attrs.thickness)
   }).collect::<Vec<_>>();
   let all = shapes.join(" ");
   for shape in shapes {
-    for attributes in ["wd 2cm ht 3cm", "rad 10 pd 4", "color red dashed"] {
+    for attributes in ["wd 2cm ht 3cm", "rad 10 pd 4", "color red dashed", "fill red", "text #123456", "thick", "invisible fill blue"] {
       let written = all.replace(shape, &format!("{shape} {attributes}"));
       let configured = format!("set {shape} {attributes} {all}");
       assert_eq!(drawn(&written), drawn(&configured), "{configured}");
       assert_ne!(drawn(&all), drawn(&configured), "{configured}");
     }
+  }
+}
+
+#[test]
+fn set_changes_lines() {
+  for (configured, written) in [
+    ("set line color red thick dashed line", "line color red thick dashed"),
+    ("set line color red arrow", "arrow color red"),
+    ("set line color red sline", "sline color red"),
+    ("set line thin arc", "arc thin"),
+    ("set line dotted path 1cm right", "path 1cm right dotted"),
+    ("set line ln 1cm arrow", "arrow ln 1cm"),
+    ("set arrow color red line", "line"),
+    ("set arrow color red ln 1cm arrow", "arrow color red ln 1cm"),
+    ("set line color red set arrow thick arrow", "arrow color red thick"),
+    ("set line color red dashed line color blue solid", "line color blue"),
+    ("set line color red thick dot", "dot"),
+    ("set box fill red text blue box fill green", "box fill green text blue"),
+  ] {
+    assert_eq!(create_diagram(written).nodes, create_diagram(configured).nodes, "{configured}");
   }
 }
 
@@ -326,6 +346,8 @@ fn errors_have_line_and_column() {
     ("box text nope", (1, 10), "unknown color 'nope'"),
     ("line color nope", (1, 12), "unknown color 'nope'"),
     ("set box color nope", (1, 15), "unknown color 'nope'"),
+    ("set oval fill nope", (1, 15), "unknown color 'nope'"),
+    ("set line color nope", (1, 16), "unknown color 'nope'"),
     ("group color nope { box }", (1, 13), "unknown color 'nope'"),
     ("box 1cm right from nope.e", (1, 20), "no earlier shape 'nope'"),
     ("box at last circle", (1, 8), "no earlier shape 'last circle'"),

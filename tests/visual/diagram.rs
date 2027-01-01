@@ -205,6 +205,35 @@ mod tests {
   }
 
   #[test]
+  fn group_background() {
+    let string = r#"
+      set group pd 12 rad 8
+      group "Group" fill yellow text red color red {
+        box "A"
+        group "Inner" fill blue { box "B" fill white arrow box "C" }
+      }
+      flow 1cm
+      group "No border" fill green { box "D" }
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
+  fn set_defaults() {
+    let string = r#"
+      set oval wd 2cm ht 1cm color blue fill blue
+      set line ln 1cm thick
+      set arrow color red
+      oval "start"
+      arrow
+      oval "middle"
+      line
+      oval "end"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn diagonal_lines() {
     let string = r#"
       box.a "A"

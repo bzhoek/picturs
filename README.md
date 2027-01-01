@@ -202,6 +202,10 @@ group "Title" pd 8 color black 1cm right from a.e {
 }
 ```
 
+A `group` has no border without `color`. `fill` is its background, and `text` the color of its title:
+
+![Groups with a background](tests/snapshots/diagram-group_background.png)
+
 ### Sizes
 
 The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/doc/userman.md):
@@ -220,15 +224,22 @@ The default sizes are the same as in [Pikchr](https://pikchr.org/home/doc/trunk/
 | arrow     | 0.5" long                                      |
 | move      | 0.5" long                                      |
 
-`set` changes the defaults of a closed shape for the statements after it. It accepts `width`, `height`, `radius`, `padding`, `color`, `dashed` and `dotted`, and for a `box` also `space`. A `circle` takes its size from `height`, otherwise `width`, otherwise `radius`. `set line` changes the length of lines and arrows:
+`set` changes the defaults of a closed shape for the statements after it. It accepts `width`, `height`, `radius`, `padding`, `color`, `fill`, `text`, a thickness, `dashed` and `dotted`, and for a `box` also `space`. A `circle` takes its size from `height`, otherwise `width`, otherwise `radius`.
+
+`set line` changes the `length`, `color`, thickness and style of every `line`, `sline`, `arrow`, `arc` and `path`. `set arrow` only changes arrows:
 
 ```pic
-set oval wd 2cm ht 1cm color blue
-set line ln 1cm
+set oval wd 2cm ht 1cm color blue fill blue
+set line ln 1cm thick
+set arrow color red
 oval "start"
 arrow
+oval "middle"
+line
 oval "end"
 ```
+
+![Defaults](tests/snapshots/diagram-set_defaults.png)
 
 An inch is 144 pixels, and text is 16 pixels high. That is the same as `set font 8pt`, because a point is 2 pixels. Lines of text are 20 pixels apart, and that distance grows with the size of the font.
 

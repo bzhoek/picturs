@@ -1,7 +1,7 @@
 use crate::diagram::arc::Turn;
 use crate::diagram::conversion::Conversion;
 use crate::diagram::parser::Rule;
-use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, Movement, ObjectEdge, Radius, ShapeConfig, THICKNESS};
+use crate::diagram::types::{Caption, Config, Displacement, Edge, Endings, LineConfig, Movement, ObjectEdge, Radius, ShapeConfig};
 use crate::skia::Effect;
 use pest::iterators::Pair;
 use skia_safe::{Color, Point, Size};
@@ -35,9 +35,9 @@ impl<'a> ClosedAttributes<'a> {
       radius: shape.radius,
       space: shape.space,
       stroke: shape.stroke,
-      fill: Color::TRANSPARENT,
-      text: Color::BLACK,
-      thickness: THICKNESS,
+      fill: shape.fill,
+      text: shape.text,
+      thickness: shape.thickness,
       effect: shape.effect,
       ..Default::default()
     };
@@ -110,9 +110,16 @@ pub struct OpenAttributes<'a> {
 
 impl<'a> OpenAttributes<'a> {
   pub(crate) fn from(pair: &Pair<'a, Rule>, config: &Config) -> Self {
+    let line = match pair.as_rule() {
+      Rule::arrow => config.arrow.clone(),
+      Rule::dot => LineConfig::default(),
+      _ => config.line.clone()
+    };
     let mut attrs = OpenAttributes {
-      length: config.line.pixels(),
-      thickness: THICKNESS,
+      length: line.length,
+      stroke: line.stroke,
+      thickness: line.thickness,
+      effect: line.effect,
       ..Default::default()
     };
     pair.clone().into_inner().for_each(|pair| {
