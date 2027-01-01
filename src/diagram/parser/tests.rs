@@ -233,6 +233,24 @@ fn last_repeated_attribute_wins() {
 }
 
 #[test]
+fn colors_of_text() {
+  for (string, color, background) in [
+    ("text \"a\"", 0xFF000000, 0x00000000),
+    ("text \"a\" color red fill red", 0xFFE03131, 0xFFFFC9C9),
+    ("text color #102030 \"a\" fill #405060 fit", 0xFF102030, 0xFF405060),
+    ("text \"a\" color blue color #102030", 0xFF102030, 0x00000000),
+  ] {
+    let diagram = create_diagram(string);
+    let [Node::Closed(ClosedAttributes { stroke, fill, .. }, ..)] = &diagram.nodes[..] else { panic!("Expected text: {string}") };
+    assert_eq!([color, background].map(Color::new), [*stroke, *fill], "{string}");
+  }
+
+  let svg = svg_of("text \"a\" color #102030 fill #405060", "text-colors.svg");
+  assert!(svg.contains("fill=\"#102030\"") && svg.contains("fill=\"#405060\""), "{svg}");
+  assert!(!svg.contains("stroke="), "{svg}");
+}
+
+#[test]
 fn hex_colors() {
   let diagram = create_diagram("box \"a\" color #102030 fill #405060 text #a0B0c0 # comment\nbox");
   let Node::Closed(ClosedAttributes { stroke, fill, text, .. }, ..) = &diagram.nodes[0] else { panic!("Expected Closed") };

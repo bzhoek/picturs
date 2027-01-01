@@ -60,6 +60,20 @@ mod tests {
   }
 
   #[test]
+  fn text_colors() {
+    let string = r#"
+      text "Red text" color red
+      text "On yellow" fill yellow
+      move 10 right
+      text "Hex" color white fill #645590 fit
+      move 10 right
+      text "Red text that wraps around" color red fill red
+      box "Box"
+      "#;
+    assert_diagram!(string);
+  }
+
+  #[test]
   fn remember_the_future() {
     let string = r#"
       continue down-left
