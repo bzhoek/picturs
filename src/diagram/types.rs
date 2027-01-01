@@ -11,7 +11,7 @@ use skia_safe::{scalar, Color, Font, Point, Rect, Size, Vector};
 
 use crate::diagram::parser::TEXT_PADDING;
 use crate::diagram::types::EdgeDirection::{Horizontal, Vertical};
-use crate::skia::Effect;
+use crate::skia::{file_fold, Effect};
 use crate::trig::{x_from_degrees, y_from_degrees};
 
 pub const BLOCK_PADDING: f32 = 8.;
@@ -474,9 +474,13 @@ impl Edge {
     Self { direction: self.direction, x: self.x / distance, y: self.y / distance }
   }
 
-  /// Only the round ends differ from the rectangle, so this looks from the center of the nearest end
   pub(crate) fn on_oval(&self, size: Size) -> Self {
-    let radius = size.width.min(size.height) / 2.;
+    self.on_rounded(size, f32::INFINITY)
+  }
+
+  /// Only the corners differ from the rectangle, so this looks from the center of the nearest corner
+  pub(crate) fn on_rounded(&self, size: Size, radius: Radius) -> Self {
+    let radius = radius.min(size.width / 2.).min(size.height / 2.);
     let (x, y) = (size.width / 2. - radius, size.height / 2. - radius);
     let point = Point::new(self.x * size.width, self.y * size.height);
     let center = Point::new(point.x.clamp(-x, x), point.y.clamp(-y, y));
@@ -486,6 +490,31 @@ impl Edge {
     }
     let point = center + (point - center) * (radius / distance);
     Self { direction: self.direction, x: point.x / size.width, y: point.y / size.height }
+  }
+
+  /// Moves points near the ends of the side down to the ellipses, so a corner becomes the end of a straight side
+  pub(crate) fn on_cylinder(&self, size: Size, radius: Radius) -> Self {
+    let curve = radius.min(size.height / 2.) / size.height;
+    let straight = 0.5 - curve;
+    if size.is_empty() || self.y.abs() <= straight {
+      return self.clone();
+    }
+    let y = straight + curve * (1. - (self.x * 2.).powi(2)).max(0.).sqrt();
+    Self { direction: self.direction, x: self.x, y: y.copysign(self.y) }
+  }
+
+  /// Moves points in the top right corner to the fold
+  pub(crate) fn on_file(&self, size: Size, radius: Radius) -> Self {
+    let (right, top) = ((0.5 - self.x) * size.width, (0.5 + self.y) * size.height);
+    let outside = file_fold(size, radius) - right - top;
+    if size.is_empty() || outside <= 0. {
+      return self.clone();
+    }
+    Self {
+      direction: self.direction,
+      x: self.x - outside / 2. / size.width,
+      y: self.y + outside / 2. / size.height,
+    }
   }
 
   /// Return the absolute edge point of the `rect`

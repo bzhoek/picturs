@@ -204,7 +204,7 @@ The four directions indicate the midpoints on a block object, named `up`, `down`
 
 ![Degree angles](tests/snapshots/edges-all_edges.png)
 
-The edges of a `circle`, `ellipse`, `oval` and `diamond` are on their outline:
+Edges are always on the outline of the shape, also at round corners and at the fold of a `file`:
 
 ![Edges on the outline](tests/snapshots/edges-outline_edges.png)
 

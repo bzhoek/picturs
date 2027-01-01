@@ -2,7 +2,7 @@ use std::fs;
 
 use anyhow::{ensure, Context};
 use log::warn;
-use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle, PathBuilder, PathEffect, Point, Rect, scalar, Surface, surfaces, svg};
+use skia_safe::{Color, Data, EncodedImageFormat, Font, ISize, Paint, PaintStyle, PathBuilder, PathEffect, Point, Rect, scalar, Size, Surface, surfaces, svg};
 use skia_safe::svg::canvas::Flags;
 use skia_safe::textlayout::{FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, StrutStyle, TextAlign, TextStyle};
 
@@ -17,6 +17,11 @@ pub enum Effect {
   Dotted,
   #[default]
   Solid,
+}
+
+pub(crate) fn file_fold(size: Size, fold: f32) -> f32 {
+  let half = size.width.min(size.height) / 2.;
+  fold.min(half).max(half / 4.).round()
 }
 
 enum Target {
@@ -287,8 +292,7 @@ impl Canvas {
   }
 
   pub fn file(&mut self, rect: &Rect, fold: f32) {
-    let half = rect.width().min(rect.height()) / 2.;
-    let fold = fold.min(half).max(half / 4.).round();
+    let fold = file_fold(rect.size(), fold);
     self.move_to(rect.left, rect.top);
     self.line_to(rect.left, rect.bottom);
     self.line_to(rect.right, rect.bottom);

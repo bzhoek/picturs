@@ -147,6 +147,25 @@ mod tests {
       arrow from a.ne to b.nw
       arrow from b.se to c.sw
       arrow from c.ne to d.nw
+
+      box.e rad 20 1in down from a.s
+      cylinder.f 1in right from e.e
+      file.g 1in right from f.e
+      dot at e.ne color blue rad 4pt
+      dot at e.se same
+      dot at e.sw same
+      dot at e.nw same
+      dot at f.ne same
+      dot at f.se same
+      dot at f.sw same
+      dot at f.nw same
+      dot at g.ne same
+      dot at g.se same
+      dot at g.sw same
+      dot at g.nw same
+      arrow from e.ne to f.nw
+      arrow from f.se to g.sw
+      arrow from g.ne 1in right
       "#;
     assert_diagram!(string);
   }
