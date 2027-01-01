@@ -40,8 +40,8 @@ arrow
 Captions are also centered. Both in closed and open shapes. For open shapes the default is `above` the center.
 
 ```pic
-line "Hello"
-box "Big," "World!"
-arrow "Bye"
+line "line"
+box "Hello," "World!"
+arrow "arrow"
 ```
 ![](snapshots/placement-captions_multiple.png)

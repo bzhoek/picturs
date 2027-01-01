@@ -43,7 +43,9 @@ Open and closed shaped share many attributes, but some only apply to one type:
 
 `line`, `sline`, `arrow` and `arc` go `from` one shape `to` another. `end` means the same as `to`:
 
-```
+```pic
+box.a "A"
+box.b "B" 1in right
 arrow from a.e to b.w
 arrow from a.e end b.w
 ```
@@ -52,7 +54,9 @@ In a `path`, `to` adds a point, so it can be used more than once.
 
 Connections and paths can be `dashed` or `dotted`, like the outline of closed shapes:
 
-```
+```pic
+box.a "A"
+box.b "B" 1in right
 arrow from a.e to b.w dashed "dashed" above
 ```
 
@@ -62,7 +66,9 @@ arrow from a.e to b.w dashed "dashed" above
 
 An `arc` is a part of a circle. It turns left, or right with `cw`:
 
-```
+```pic
+box.a "A"
+box.b "B" 1in right
 arc                                 # quarter circle from the cursor
 arc cw rad 1cm                      # turns right, radius is 0.25in by default
 arc from a.n end b.n cw             # quarter circle between two shapes
@@ -78,24 +84,26 @@ The next shape starts where the arc ends. The flow stays the same.
 
 ## Flow
 
-The `flow` statement determines where the cursor ends for the next statement:
+These statements determine where the cursor ends for the next statement:
 
 | Statement | Flow                   |
 |-----------|------------------------|
 | `right`   | middle right (default) |
 | `top`     | top right              |
-| `bottom`  | center bottom          |
+| `down`    | center bottom          |
 | `left`    | left bottom            |
 
 A better way is to think about where the cursor *continues*, defined as a point on the edge of the *last* object. The `continue` keyword reflects this better.
 
-```
+```pic
 continue from right-top
 continue right-top
 right-top
 ```
 
-The first part determines the direction, `right-top` flows horizontally, `top-right` flows vertically.
+The first part determines the direction: `right-top` is the same as `top` and flows horizontally, `down-left` is the same as `left` and flows vertically.
+
+`flow` with a length leaves space before the next shape, as in `flow 1cm`.
 
 ## Spacing
 
@@ -110,32 +118,51 @@ Expanding the bounding box gives it more space in its container, and leaves spac
 
 ```pic
 box "box"
-circle "circle" 1 right
-ellipse "ellipse" 1 right
-oval "oval" 1 below first box
+circle "circle" 2cm right
+ellipse "ellipse" 2cm right
+oval "oval" 1cm down last box
+file "file" 1cm down last circle
+cylinder "cylinder" 1cm down last ellipse
 ```
 
-The relative `1 right` is shorthand for `.w 1cm right of last.e`. Since the direction is `right`, the polar opposite `west` is used. For `oval` the polar opposite `north` is assumed, because the placement is `below`.
+![Relative placement](tests/snapshots/hello-hello_statements.png)
 
-![Relative placement](tests/snapshots/hello-direction_start_end.png)
+The relative `2cm right` places the west edge of `circle` 2 cm to the right of the east edge of the last shape. Since the direction is `right`, the polar opposite `w` is used. For `oval` the polar opposite `n` is used, because the direction is `down`. You can also write the edges yourself:
 
-The first relative component determines direction, `circle 1 right 1 down` will be horizontal, and `oval 1 down` will be vertical.
+```pic
+box.a "box"
+circle "circle" .w 2cm right from a.e
+oval "oval" .nw 1cm down last box.sw
+```
+
+The first relative component determines direction, `circle 1cm right 1cm down` will be horizontal, and `oval 1cm down` will be vertical.
+
+A number without a unit is in pixels. `set unit cm` changes that for the statements after it.
 
 ## Movement
 
 The `move` command moves the current position to a new location. From current position is implied.
 
 ```pic
-move # move default length in current direction
-move 1 # move 1cm in current direction
-move 1 right # move 1cm right
-move 1 right from box.e # move 1cm right from box east edge
-move to box.s # set current position to south edge of box
+box.a "A"
+move                    # default length in the current direction
+flow 1cm                # 1cm in the current direction
+move 1cm right          # 1cm to the right
+move to a.s             # to the south edge of the box
+move to a.s 1cm down    # to 1cm below the south edge of the box
 ```
 
 ### Containers
 
-Containers are always positioned relative to their top-left corner, because their size is determined by the content and thus not known in advance.
+A `group` contains other shapes, and is placed like any other shape. Its size is determined by the content:
+
+```pic
+box.a "A"
+group "Title" pd 8 color black 1cm right from a.e {
+  box "B"
+  box "C"
+}
+```
 
 ### Sizes
 
@@ -159,7 +186,7 @@ An inch is 144 pixels, and text is 16 pixels high. That is the same as `set font
 
 Text wraps inside a closed shape, and makes it higher when needed. `fit` makes the shape as large as its text instead. Together with a width, the text wraps and only the height fits:
 
-```
+```pic
 box "Fits a long line of text" fit
 box "Wraps in the given width" wd 1in fit
 ```
@@ -172,7 +199,7 @@ Lines are 2 pixels thick, `thin` is 1 pixel, `thick` 3, `thicker` 4 and `thickes
 
 The named colors come from [Excalidraw](https://excalidraw.com). `fill` uses a lighter shade than `color` and `text`, so the same name works for all three:
 
-```
+```pic
 box "red" color red fill red text red thick
 ```
 
@@ -188,21 +215,27 @@ The position of captions on lines and arrows is determined by the alignment suff
 
 ![Above and below](tests/snapshots/align-above_below.png)
 
-For vertical lines the alignment is `left` and `right`. The default is `center`.
+For vertical lines the alignment is `left` and `right`. Without a suffix the caption is just above the center, and `center` puts it on the line.
 
 ![Left and right](tests/snapshots/align-left_right.png)
 
 ### Edges
 
-The edges of a block object can be identified in four ways, each offering more granularity:
-- 4 directions, `up`, `down`, `left`, and `right`
+The edges of a block object can be identified in three ways, each offering more granularity:
 - 8 compass points `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, and `nw`
 - 12 clock hours `1:` - `12:`
 - 360 degree angles `0` - `360`
 
-In combination with the block `id`, they indicate exact positions on the block's edge.
+In combination with the block `id`, they indicate exact positions on the block's edge:
 
-The four directions indicate the midpoints on a block object, named `up`, `down`, `left`, and `right`. Compass points also add positions for the corners `nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, and `w`.
+```pic
+box.a "A"
+dot at a.ne
+dot at a.1:
+dot at a.200
+```
+
+The compass points `n`, `e`, `s` and `w` are the midpoints of the sides, and `nw`, `ne`, `se` and `sw` the corners. `c` is the center.
 
 ![Degree angles](tests/snapshots/edges-all_edges.png)
 
